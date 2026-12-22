@@ -33,7 +33,12 @@ python -m tools.shop_quality.npm_audit_gate \
 未降低 high 阈值或排除问题包。失败时 artifact 步骤仍执行。
 这不是完整安全认证、未知漏洞扫描、生产可利用性评估或分支保护配置。
 
-## source-map-js 的定点修复
+## M6.9 的构建依赖
+
+本版通过 npm 固定 Vite 8.4.5，PostCSS 8.5.35 要求 source-map-js `^1.3.0`，实际锁定 1.3.0。
+锁文件有 177 个依赖节点，包含可选平台包。发布复核将 Vite 和 source-map-js 的 npm 发布包分别重算 SHA-512，与锁文件逐个比对。单测固定版本、来源地址、完整性字段、开发依赖分类与节点数。后续更新需先确认变更和来源，再同步校验值。
+
+## 历史记录 · source-map-js 的定点修复
 
 Issue #23 对应 GHSA-68fv-2mgg-jv7q。将 `node_modules/source-map-js` 的 1.2.1 改为 1.2.2，
 只修改该条目的 `version`、`resolved`、`integrity`；保留原 PostCSS `^1.2.1` 约束、
