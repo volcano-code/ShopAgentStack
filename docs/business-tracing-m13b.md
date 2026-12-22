@@ -3,10 +3,13 @@
 本阶段把 M1.3a 的指定售后场景与真实 Collector / Tempo 回读绑定。没有增加模型权限，
 没有接入真实支付，不证明全部商城场景、Milvus 混合检索或生产容量。
 
-## 两条实际请求链，而非伪造同一个 trace
+## 两条独立的请求链
 
-客户发起请求：`http.request -> agent.run -> llm.call / tool.call -> mcp.request -> commerce.call -> commerce.request`。
-客服独立审批：`commerce.request -> refund.publish -> refund.consume -> db.refund.transaction`。
+客户发起请求时，`http.request` 包含 `agent.run`。模型调用 `llm.call`、工具调用 `tool.call` 和终态写入 `agent.persist` 是同级操作。工具调用沿 `tool.call -> mcp.request -> commerce.call -> commerce.request` 到达 Java。
+
+M6.9 的成功售后预览要求有且仅有一个 `agent.persist` 叶节点。采集器保留这个固定名称，回读时检查其所属服务、父节点和空属性。该节点记录 SQLite 终态事务，不能据此判定退款已入账。审批及退款另行核对。
+
+客服独立审批时，链路为 `commerce.request -> refund.publish -> refund.consume -> db.refund.transaction`。
 审批是新的人类请求，有自己的 trace。浏览器保存两次响应的 `X-Trace-ID`，并用同一售后 case 的
 独立数据库回读绑定它们；没有在 telemetry 中记录用户/订单 ID、审核内容或确认凭据。
 
