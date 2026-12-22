@@ -67,7 +67,7 @@ HTTP span 记录的是 HTTP 状态码，业务 `CommonResult.code` 可能不同�
 ## 验收
 
 `.github/workflows/business-tracing-e2e.yml` 必须执行原八类 Java 回归及 `CommerceTracingTest`，
-并要求后者产生非空成功报告。实际 E2E 仍要求全部三个 Playwright 用例、两个 MCP 用例、独立
+并要求后者产生非空成功报告。M6.9 [验收清单](../tools/shop_e2e/evidence.py)要求三个 Playwright 用例、四个 MCP 用例、独立
 数据库不变量和清理成功。新增验收要求两条 trace 的服务身份、完整父子关系、根 span、无错误、
 无敏感属性，以及诊断表内审批来源 span 与浏览器响应一致。只拿到 OTLP HTTP 200 不算通过。
 公开 `evidence.json` 只记录安全 span 名称/ID/父关系/服务名等摘要，不公开原始运行目录。

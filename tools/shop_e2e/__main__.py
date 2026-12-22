@@ -155,7 +155,7 @@ def run(state: Path, *, tracing: bool = False, hybrid: bool = False) -> int:
             report["hybrid"] = collect_hybrid(state, base, command, ROOT)
             report["hybrid_retrieval_verified"] = True
             report["stages"].append("real-hybrid-lifecycle-and-fault-recovery")
-        # The three selected tests exercise real MCP and Java, not an ASGI test double.
+        # Keep the real MCP and Java selection aligned with ev.MCP_TESTS.
         command(state, "mcp", [*base, "exec", "-T", "-e", "SHOP_AGENT_STACK_INTEGRATION=true", "agent", "python", "-m", "pytest",
                     "tests/test_mcp_integration.py", "-q", "-p", "no:cacheprovider", "-k",
                     "real_mcp_confirmation_ownership_and_replay or cancelled_operation_and_invalid_execution_grant or real_mcp_lost_ack_replay_has_single_pending_case or m21_real_agent_fixture_on_real_java_mcp_mysql",
