@@ -1,0 +1,19 @@
+{
+  "focused": "1b8826d6bcc30c9822c04d442f01bff52ef0879ae9850ddfcab62d672ee8127b",
+  "data": "0e32893c360891fdd624c673b24e0abe1e7337a6bc061ae16554d3a27fc3683a",
+  "schemas": "6694af5cc3acf213fd730735246c17354dc4bf79b13fc6c114e672bf8fa24626",
+  "tools": [
+    "compare_products",
+    "get_my_order",
+    "get_product",
+    "list_my_after_sales",
+    "list_my_orders",
+    "search_policies",
+    "search_products"
+  ],
+  "counts": {
+    "train": 240,
+    "dev": 48,
+    "test": 48
+  }
+}

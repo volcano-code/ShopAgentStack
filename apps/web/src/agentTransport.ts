@@ -1,15 +1,22 @@
 /** Host-owned transport only: reconnect GET progress, never replay business mutations. */
 export type RunEvent = { id: number; kind: string; data: Record<string, unknown> };
-export type AgentRun = { id: string; input: string; provider: string; status: string; events: RunEvent[] };
+export type AgentRun = { id: string; input: string; provider: string; status: string; events: RunEvent[];
+  events_complete?: boolean; events_after?: number };
 export type Connection = "connecting" | "live" | "reconnecting" | "paused" | "idle";
 export const isActive = (run: { status: string }) =>
   ["QUEUED", "RUNNING", "CONFIRMING", "STOPPING"].includes(run.status);
+// Only fresh generation can stream from zero. A confirmation or stop may
+// follow earlier review cycles with identical states in the same event log.
+export const needsEventPages = (run: AgentRun) =>
+  run.events_complete === false && !["QUEUED", "RUNNING"].includes(run.status);
 const RUN_STATUSES = new Set(["QUEUED", "RUNNING", "CONFIRMING", "STOPPING", "WAITING_CONFIRMATION", "COMPLETED", "FAILED", "STOPPED", "UNCERTAIN", "INTERRUPTED"]);
 export class AgentHttpError extends Error {
   readonly status: number;
   constructor(status: number) {
     super(status === 401 ? "登录已失效，请重新登录。" : status === 403 ? "无权访问此会话，请检查当前账号。" :
-      status === 409 ? "操作状态已变化，请先核实结果。" : "请求未完成，请核实当前状态后再操作。");
+      status === 409 ? "操作状态已变化，请先核实结果。" :
+      status === 429 ? "当前执行任务较多，请稍后手动重试；不会自动提交操作。" :
+      "请求未完成，请核实当前状态后再操作。");
     this.status = status;
   }
 }
@@ -31,7 +38,7 @@ export async function requestAgent<T>(path: string, authorization: string, body?
   options.signal?.throwIfAborted();
   return data;
 }
-function eventValue(value: unknown): RunEvent {
+export function eventValue(value: unknown): RunEvent {
   const e = value as RunEvent;
   if (!e || !Number.isSafeInteger(e.id) || e.id <= 0 || typeof e.kind !== "string" ||
       !e.data || typeof e.data !== "object" || Array.isArray(e.data) ||
@@ -89,12 +96,22 @@ export class EventDecoder {
   }
   // Do not dispatch an unterminated frame at EOF; persisted GET state remains authoritative.
 }
+// A summary-only reload starts replay at cursor zero. Old approval requests must
+// not undo a stop or confirmation already in progress in the stored summary.
+export function replayStatus(current: string, event?: RunEvent): string {
+  if (event?.kind !== "state" || typeof event.data.status !== "string") return current;
+  if (["COMPLETED", "STOPPED", "FAILED", "INTERRUPTED"].includes(current)) return current;
+  const next = event.data.status;
+  if (["CONFIRMING", "STOPPING"].includes(current) &&
+      ["QUEUED", "RUNNING", "WAITING_CONFIRMATION", "CONFIRMING", "STOPPING"].includes(next)) return current;
+  return next;
+}
 export function applyEvent(run: AgentRun, event: RunEvent): AgentRun {
-  if (run.events.some(e => e.id === event.id)) return run;
+  if (needsEventPages(run) || run.events.some(e => e.id === event.id)) return run;
   const newest = run.events.reduce((id, entry) => Math.max(id, entry.id), 0);
   const events = [...run.events, event].sort((a, b) => a.id - b.id);
   // Retain a late historical event, but do not regress a newer persisted status.
-  return { ...run, events, status: event.id > newest && event.kind === "state" && typeof event.data.status === "string" ? event.data.status : run.status };
+  return { ...run, events, status: event.id > newest ? replayStatus(run.status, event) : run.status };
 }
 export function createLatch() {
   let occupied = false;
@@ -112,6 +129,9 @@ type FollowOptions = Options & {
   signal: AbortSignal; cursor?: number; onEvent: (event: RunEvent) => void;
   onSnapshot: (run: AgentRun) => void; onConnection: (state: Connection) => void;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>; idleMs?: number;
+  /** Read-only, bounded recovery supplied by the host. UI must not fetch
+   * unbounded full-run snapshots after SSE disconnect. */
+  readSnapshot?: (id: string, authorization: string, signal: AbortSignal) => Promise<AgentRun>;
 };
 /** At most three subscriptions per invocation. Manual recovery starts a new bounded GET-only invocation. */
 export async function followAgentRun(id: string, authorization: string, options: FollowOptions): Promise<void> {
@@ -164,7 +184,10 @@ export async function followAgentRun(id: string, authorization: string, options:
     // EOF/transport failure is NOT run completion. Read persisted state before deciding.
     try {
       const signal = AbortSignal.any([options.signal, AbortSignal.timeout(20000)]);
-      const run = runValue(await requestAgent<unknown>(base, authorization, undefined, "GET", { ...options, signal }), id);
+      const value = options.readSnapshot
+        ? await options.readSnapshot(id, authorization, signal)
+        : await requestAgent<unknown>(base, authorization, undefined, "GET", { ...options, signal });
+      const run = runValue(value, id);
       if (options.signal.aborted) return;
       const snapshotCursor = run.events.at(-1)?.id || 0;
       if (snapshotCursor < cursor) throw new Error("进度快照暂未同步，请重新读取。");

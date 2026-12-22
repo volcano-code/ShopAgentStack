@@ -1,14 +1,20 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Plus, Sparkles, Square, RefreshCw, Trash2, ShoppingBag, ReceiptText, ShieldCheck, ArrowUpRight, WifiOff } from "lucide-react";
 import { token } from "./api";
 import { ProductArt, Modal } from "./ui";
 import { AssistantText } from "./AssistantText";
 import { HISTORY_BATCH, historyWindow } from "./assistantHistory";
 import { historyPath, historyPage, mergeHistory, type HistoryLane } from "./historyPaging";
+import { eventPage, eventPagePath, mergeEventPage, readRunComplete } from "./eventPaging";
 import "./agent.css";
+import { contextReceipt } from "./contextReceipt";
+import { executionMetrics } from "./agentMetrics";
+import { confirmationPreview, constraintLabel, shoppingLabel, supervisorMode, runSupervisorTrace, taskSummary, type Strategy } from "./supervisorTrace";
+import { example as supervisorExample, SupervisorControls, SupervisorSummary, SupervisorTimeline } from "./Supervisor";
 import { HandoffButton } from "./Support";
+import { isMemoryRequest, MemoryEvent, ShoppingMemory, ShoppingMemoryButton } from "./ShoppingMemory";
 
-import { requestAgent, followAgentRun, applyEvent, createLatch, type Connection, type AgentRun as Run } from "./agentTransport";
+import { requestAgent, followAgentRun, applyEvent, createLatch, isActive as active, needsEventPages, type Connection, type AgentRun as Run } from "./agentTransport";
 
 type Session = { id: string; title: string; runs?: Run[] };
 type Provider = {
@@ -18,8 +24,6 @@ type Provider = {
   configured: boolean;
   test?: boolean;
 };
-const active = (r: Run) =>
-  ["QUEUED", "RUNNING", "CONFIRMING", "STOPPING"].includes(r.status);
 const labels: Record<string, string> = {
   QUEUED: "等待处理",
   RUNNING: "正在处理",
@@ -39,8 +43,10 @@ const toolNames: Record<string, string> = {
   preview_after_sale: "生成售后预览",
   get_operation_status: "核实操作状态",
   search_policies: "检索已发布政策",
+  get_policy_source: "核对政策原文",
   search_products: "查找商品与价格",
   get_product: "核对商品详情与库存",
+  compare_products: "对比商品与可售规格",
 };
 function expired() { window.dispatchEvent(new window.Event("shop_agent_stack-session-expired")); }
 function agent<T>(path: string, body?: unknown, method?: string): Promise<T> {
@@ -51,16 +57,28 @@ const money = (v: unknown) =>
     style: "currency",
     currency: "CNY",
   });
-function BusinessCards({ data }: { data: Record<string, unknown> }) {
+// A single product may fill both requested lines, even with the same SKU.
+// Keep the line order and take all unit prices from the published SKU snapshot.
+function productCard(p: Record<string, unknown>, selection: unknown) {
+  const choices = Array.isArray(selection) ? selection.filter(c => c?.evidence_id === p.evidence_id) : [];
+  const skus = Array.isArray(p.skus) ? p.skus : [];
+  const lines = choices.map(choice => {
+    const sku = skus.find(s => s?.id === choice.sku_id);
+    if (!Number.isSafeInteger(sku?.id) || sku.id <= 0 || sku.price == null) return null;
+    const qty = choice.quantity;
+    return { sku: sku.id, price: sku.price, quantity: Number.isSafeInteger(qty) && qty > 0 ? qty : null };
+  });
+  return { product: p, lines };
+}
+function BusinessCards({ data, products }: { data: Record<string, unknown>; products: ReturnType<typeof productCard>[] }) {
   const orders = (data.orders || (data.order ? [data.order] : [])) as Record<
     string,
     unknown
   >[];
   const sales = (data.after_sales || []) as Record<string, unknown>[];
-  const products = (data.products || []) as Record<string, unknown>[];
   return (
     <div className="agent-cards">
-      {products.map((p) => (
+      {products.map(({ product: p, lines }) => (
         <a
           className="agent-data-card agent-product-card"
           key={String(p.id)}
@@ -73,7 +91,12 @@ function BusinessCards({ data }: { data: Record<string, unknown> }) {
           />
           <small>商品依据 {String(p.evidence_id)}</small>
           <span>{String(p.name)}</span>
-          <strong>{money(p.price)}</strong>
+          {!lines.length ? <strong>{money(p.price)}</strong> : lines.map((line, i) => line ? (
+            <Fragment key={i}>
+              <strong>{money(line.price)}{line.quantity && <small> × {line.quantity} 件</small>}</strong>
+              <small>已核验规格 #{line.sku} · 单价</small>
+            </Fragment>
+          ) : <small key={i}>规格信息待核实</small>)}
           <small>查看商品与当前规格 →</small>
         </a>
       ))}
@@ -126,15 +149,20 @@ function BusinessCards({ data }: { data: Record<string, unknown> }) {
 }
 
 const Reply = memo(function Reply({ run }: { run: Run }) {
+  const metrics = executionMetrics(run.events);
+  const progress = taskSummary(run);
+  const trace = runSupervisorTrace(run, active(run));
   const messages = new Map<string, string>();
   const orders = new Map<string, Record<string, unknown>>();
   const sales = new Map<string, Record<string, unknown>>();
-  const products = new Map<string, Record<string, unknown>>();
-  const steps: { name: string; id: string; complete: boolean }[] = [];
+  const products = new Map<string, ReturnType<typeof productCard>>();
+  const steps: { name: string; id: string; status: "started" | "completed" | "failed" }[] = [];
   for (const e of run.events) {
-    if (e.kind === "product_sources")
-      for (const p of (e.data.products || []) as Record<string, unknown>[])
-        products.set(String(p.id), p);
+    if (e.kind === "product_sources") {
+      for (const p of (e.data.products || []) as Record<string, unknown>[]) {
+        products.set(String(p.id), productCard(p, e.data.selection));
+      }
+    }
     if (e.kind === "assistant" || e.kind === "assistant_delta") {
       const id = String(e.data.message_id || e.id);
       messages.set(
@@ -146,13 +174,15 @@ const Reply = memo(function Reply({ run }: { run: Run }) {
     }
     if (e.kind === "tool") {
       const id = String(e.data.tool_call_id);
-      if (e.data.status === "started")
-        steps.push({ id, name: String(e.data.name), complete: false });
-      else {
+      if (e.data.status === "started") {
+        const name = typeof e.data.name === "string" && Object.hasOwn(toolNames, e.data.name)
+          ? toolNames[e.data.name] : "业务工具";
+        steps.push({ id, name, status: "started" });
+      } else if (e.data.status === "completed" || e.data.status === "failed") {
         const step = [...steps]
           .reverse()
-          .find((s) => s.id === id && !s.complete);
-        if (step) step.complete = true;
+          .find((s) => s.id === id && s.status === "started");
+        if (step) step.status = e.data.status;
       }
     }
     if (e.kind === "business") {
@@ -165,13 +195,33 @@ const Reply = memo(function Reply({ run }: { run: Run }) {
   }
   return (
     <>
+      {progress && (
+        <div className="agent-task-progress" role="status" aria-label="任务进度" data-status={progress.status}>
+          <strong>{progress.label}</strong>
+          {progress.goalVersion !== undefined && <small>目标版本 {progress.goalVersion}</small>}
+          {progress.step !== undefined && <small>第 {progress.step} 步</small>}
+          {progress.hint && <span>{progress.hint}</span>}
+        </div>
+      )}
+      {trace && <SupervisorSummary trace={trace} />}
       <details className="agent-process">
         <summary>
           {active(run) ? "正在处理请求" : "执行过程"} ·{" "}
-          {steps.filter((s) => s.complete).length} 项操作已完成
+          {trace ? "协作明细" : steps.filter((s) => s.status === "completed").length + " 项操作已完成"}
         </summary>
         <div className="agent-process-body">
-          <p>展示业务工具的执行状态与结果，不展示模型内部推理。</p>
+          <section className="agent-metrics" aria-label="本次执行详情">
+            <b>{metrics.skill ?? "本次执行详情"}</b>
+            {typeof metrics.duration === "number" && <span>用时 {metrics.duration} ms</span>}
+            {metrics.first !== null && <span>首次文本 {metrics.first} ms</span>}
+            <span>模型调用 {metrics.attempts} 次</span>
+            {metrics.fixtureCalls > 0 && <span>测试引擎 {metrics.fixtureCalls} 次</span>}
+            {metrics.tokens !== null && <span>已报告 {metrics.tokens.toLocaleString()} tokens</span>}
+            {metrics.unknown > 0 && <span>用量未知 {metrics.unknown} 次</span>}
+            {metrics.cost !== null && <span title="按 2026 年 12 月 12 日 Flash 高峰未缓存价格估算，账单以服务商为准">参考费用约 ¥{metrics.cost.toFixed(5)}</span>}
+            {metrics.trace && <code>Trace ID {metrics.trace}</code>}
+          </section>
+          {trace && <SupervisorTimeline trace={trace} />}
           {run.events
             .filter((e) => e.kind === "context")
             .map((e) => (
@@ -180,6 +230,8 @@ const Reply = memo(function Reply({ run }: { run: Run }) {
                 {Number(e.data.dropped_messages) > 0
                   ? "，较早的对话已省略；缺少信息时会再次询问。"
                   : "。"}
+                {e.data.strategy === "layered" && <span className="context-receipt">{contextReceipt(e.data)}</span>}
+                <MemoryEvent data={e.data.shopping_memory} />
               </p>
             ))}
           {run.events
@@ -220,12 +272,12 @@ const Reply = memo(function Reply({ run }: { run: Run }) {
             ))}
           {steps.map((s, i) => (
             <div className="agent-tool" key={i}>
-              {s.complete ? "✓" : active(run) ? "◌" : "–"}{" "}
-              {toolNames[s.name] || "业务工具"}
-              {!s.complete ? (active(run) ? "…" : " · 未完成") : ""}
+              {s.status === "completed" ? "✓" : s.status === "failed" ? "×" : active(run) ? "◌" : "–"}{" "}
+              {s.name}
+              {s.status === "failed" ? " · 失败" : s.status === "started" && (active(run) ? "…" : " · 未完成")}
             </div>
           ))}
-          {!steps.length && (
+          {!steps.length && !trace && (
             <div className="agent-tool">
               {active(run) ? "正在等待模型响应…" : "本轮未调用业务工具"}
             </div>
@@ -237,6 +289,9 @@ const Reply = memo(function Reply({ run }: { run: Run }) {
           混合检索暂不可用，本次已使用当前有效政策的关键词检索。
         </p>
       )}
+      {run.events.map(e => constraintLabel(e) && (
+        <p className="agent-constraint" key={e.id}>{constraintLabel(e)}</p>
+      ))}
       {[...messages].map(([id, text]) => (
         <div className="agent-text" key={id}>
           <AssistantText text={text} />
@@ -244,7 +299,7 @@ const Reply = memo(function Reply({ run }: { run: Run }) {
       ))}
       {active(run) && (
         <span className="agent-stream-status" role="status">
-          {messages.size ? "正在生成回答…" : "正在连接模型与业务工具…"}
+          {trace ? "正在核对并整理结果…" : messages.size ? "正在生成回答…" : "正在连接模型与业务工具…"}
         </span>
       )}
       {messages.size > 0 &&
@@ -255,10 +310,10 @@ const Reply = memo(function Reply({ run }: { run: Run }) {
         )}
       {(orders.size > 0 || sales.size > 0 || products.size > 0) && (
         <BusinessCards
+          products={[...products.values()]}
           data={{
             ...(orders.size ? { orders: [...orders.values()] } : {}),
             ...(sales.size ? { after_sales: [...sales.values()] } : {}),
-            ...(products.size ? { products: [...products.values()] } : {}),
           }}
         />
       )}
@@ -282,10 +337,39 @@ export function AgentWorkspace({
   const [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [memory, setMemory] = useState<{ preview?: string } | null>(null);
+  const [once, setOnce] = useState(false);
+  const wantsMemory = isMemoryRequest(message);
+  const currentProvider = providers.find((p) => p.id === provider);
+  const configured = currentProvider?.configured;
+  const [supervise, setSupervise] = useState(false);
+  const [strategy, setStrategy] = useState<Strategy>("fixed");
+  const local = currentProvider?.id === "local_qwen";
+  const activeStrategy = local && strategy === "fixed" ? "plan_execute" : strategy;
+  const collaboration = supervisorMode(currentProvider, supervise, activeStrategy);
   const mutation = useRef(createLatch());
   const selected = useRef(0);
   const selectionRequest = useRef<AbortController | null>(null);
   const pageRequest = useRef<AbortController | null>(null);
+  const detailReaders = useRef(new Map<string, AbortController>());
+  const detailFailed = useRef(new Set<string>());
+  const [detailError, setDetailError] = useState<Record<string, boolean>>({});
+  const [detailRevision, setDetailRevision] = useState(0);
+  function cancelDetailReaders() {
+    for (const controller of detailReaders.current.values()) controller.abort();
+    detailReaders.current.clear();
+    detailFailed.current.clear();
+    setDetailError({});
+  }
+  function retryDetail(id: string) {
+    detailFailed.current.delete(id);
+    setDetailError(old => {
+      const next = { ...old };
+      delete next[id];
+      return next;
+    });
+    setDetailRevision(n => n + 1);
+  }
   const [loadingSession, setLoadingSession] = useState(false);
   const [loadingPage, setLoadingPage] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -293,16 +377,29 @@ export function AgentWorkspace({
   const pageLatch = useRef(createLatch());
   const pageSeen = useRef(new Set<string>());
   const attentionIncomplete = !!pages?.attention && pages.sid === session?.id;
-  const readingHistory = loadingSession || loadingPage || attentionIncomplete;
+  const readingHistory = loadingSession || loadingPage || attentionIncomplete ||
+    (session?.runs || []).some(r => r.events_complete === false && !["COMPLETED", "FAILED", "STOPPED"].includes(r.status));
 
   const alive = useRef(true);
   const [connection, setConnection] = useState<Connection>("idle");
   const [streamRevision, setStreamRevision] = useState(0);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [inspectedRun, setInspectedRun] = useState<string | null>(null);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; selected.current++; selectionRequest.current?.abort(); pageRequest.current?.abort(); }; }, []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; selected.current++; selectionRequest.current?.abort(); pageRequest.current?.abort(); for (const controller of detailReaders.current.values()) controller.abort(); }; }, []);
   const scroller = useRef<HTMLDivElement>(null);
   const composerInput = useRef<HTMLTextAreaElement>(null);
+  function closeMemory(draft?: string) {
+    const restoreInput = memory?.preview !== undefined;
+    setMemory(null);
+    if (draft) {
+      setMessage(draft);
+      setOnce(true);
+    }
+    if (restoreInput) requestAnimationFrame(() => composerInput.current?.focus());
+  }
+  function discardMemoryDraft() {
+    if (once || wantsMemory) { setMessage(""); setOnce(false); }
+  }
   useLayoutEffect(() => {
     function resize() {
       const input = composerInput.current;
@@ -319,6 +416,40 @@ export function AgentWorkspace({
   const [history, setHistory] = useState<{ sid: string | null; recent: number }>({ sid: null, recent: HISTORY_BATCH });
   const recent = history.sid === session?.id ? history.recent : HISTORY_BATCH;
   const visibleHistory = useMemo(() => historyWindow(runs, recent, pendingAction || inspectedRun), [runs, recent, pendingAction, inspectedRun]);
+  // Hydrate visible and actionable summaries only, at most two read-only page
+  // requests at once. Each response is capped by the server's row/byte budget.
+  useEffect(() => {
+    if (!signed || !session || loadingSession || detailReaders.current.size >= 2) return;
+    const sid = session.id, version = selected.current;
+    const visible = new Set(visibleHistory.visible.map(r => r.id));
+    const run = runs.find(r => needsEventPages(r) &&
+      (visible.has(r.id) || !["COMPLETED", "FAILED", "STOPPED"].includes(r.status)) &&
+      !detailFailed.current.has(r.id) && !detailReaders.current.has(r.id));
+    if (!run) return;
+    const controller = new AbortController();
+    detailReaders.current.set(run.id, controller);
+    const after = run.events_after ?? 0;
+    void (async () => {
+      try {
+        const value = await requestAgent<unknown>(eventPagePath(run.id, after), token("portal"), undefined, undefined,
+          { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]), onUnauthorized: expired });
+        const page = eventPage(value, after);
+        if (controller.signal.aborted || !alive.current || selected.current !== version) return;
+        setSession(current => current?.id === sid ? {
+          ...current, runs: current.runs?.map(r => r.id === run.id ? mergeEventPage(r, page) : r),
+        } : current);
+      } catch {
+        if (controller.signal.aborted || !alive.current || selected.current !== version) return;
+        detailFailed.current.add(run.id);
+        setDetailError(old => ({ ...old, [run.id]: true }));
+      } finally {
+        detailReaders.current.delete(run.id);
+        if (alive.current && selected.current === version) setDetailRevision(n => n + 1);
+      }
+    })();
+  // Page completion and session selection trigger the next bounded read.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id, signed, loadingSession, runs, visibleHistory, detailRevision]);
   const historyAnchor = useRef<{ sid: string; top: number; height: number } | null>(null);
   async function loadHistory(lane: HistoryLane) {
     if (!session || !pages || pages.sid !== session.id || !pages[lane] || loadingSession || !pageLatch.current.enter()) return;
@@ -365,6 +496,8 @@ export function AgentWorkspace({
   const pendingRequest = useRef<{
     text: string;
     provider: string;
+    supervisor: boolean;
+    strategy: Strategy;
     sid: string;
     id: string;
   } | null>(null);
@@ -385,7 +518,7 @@ export function AgentWorkspace({
       setSessions((items) => items.filter((s) => s.id !== deleteTarget.id));
       if (session?.id === deleteTarget.id) {
         setSession(null);
-        setMessage("");
+        setMessage(""); setOnce(false);
         pendingRequest.current = null;
         setError("");
       }
@@ -400,8 +533,9 @@ export function AgentWorkspace({
     }
   }
   async function select(id: string) {
+    if (id !== session?.id) discardMemoryDraft();
     const version = ++selected.current;
-    selectionRequest.current?.abort(); pageRequest.current?.abort();
+    selectionRequest.current?.abort(); pageRequest.current?.abort(); cancelDetailReaders();
     const controller = new AbortController(); selectionRequest.current = controller;
     setLoadingSession(true); setLoadingPage(false); setPageError("");
     try {
@@ -428,7 +562,11 @@ export function AgentWorkspace({
   }
   useEffect(() => {
     let mounted = true;
-    if (!signed) { setSession(null); setSessions([]); setProviders([]); return; }
+    if (!signed) {
+      setSession(null); setSessions([]); setProviders([]); setSupervise(false); setStrategy("fixed");
+      setMemory(null); setOnce(false); setMessage(""); pendingRequest.current = null;
+      return;
+    }
     agent<{ providers: Provider[]; default_provider: string }>("/settings")
       .then((settings) => {
         const p = settings.providers;
@@ -458,7 +596,7 @@ export function AgentWorkspace({
       mounted = false;
     };
   }, [signed]);
-  const liveId = runs.find(active)?.id;
+  const liveId = runs.find(run => active(run) && !needsEventPages(run))?.id;
   useEffect(() => {
     if (!liveId || !signed) { setConnection("idle"); return; }
     const controller = new AbortController();
@@ -468,13 +606,19 @@ export function AgentWorkspace({
       cursor: runs.find(r => r.id === liveId)?.events.at(-1)?.id || 0,
       onUnauthorized: expired,
       onConnection: setConnection,
+      readSnapshot: (rid, auth, signal) => readRunComplete(rid, auth, { signal, onUnauthorized: expired }),
       onEvent: event => setSession(current => {
         if (!current || controller.signal.aborted || current.id !== sid) return current;
-        return { ...current, runs: current.runs?.map(run => run.id === liveId ? applyEvent(run, event) : run) };
+        return { ...current, runs: current.runs?.map(run => {
+          if (run.id !== liveId || needsEventPages(run)) return run;
+          const next = applyEvent(run, event);
+          return active(next) ? next : { ...next, events_complete: true };
+        }) };
       }),
       onSnapshot: snapshot => setSession(current => {
         if (!current || controller.signal.aborted || current.id !== sid) return current;
-        return { ...current, runs: current.runs?.map(run => run.id === liveId ? { ...run, ...snapshot } : run) };
+        return { ...current, runs: current.runs?.map(run =>
+          run.id === liveId && !needsEventPages(run) ? { ...run, ...snapshot } : run) };
       }),
     });
     return () => controller.abort();
@@ -486,7 +630,14 @@ export function AgentWorkspace({
     if (el && followBottom.current) el.scrollTop = el.scrollHeight;
   }, [runs.at(-1)?.events.length, session?.id]);
   async function send() {
-    if (!message.trim() || busy || executing || readingHistory || pendingAction || !mutation.current.enter()) return;
+    if (!signed || !message.trim() || memory || busy || executing || readingHistory || pendingAction) return;
+    // A preference request never creates a conversation or an agent run.
+    if (wantsMemory) {
+      setMemory({ preview: message.trim() });
+      setMessage(""); setOnce(false); setError("");
+      return;
+    }
+    if (!configured || !mutation.current.enter()) return;
     setBusy(true);
     setError("");
     followBottom.current = true;
@@ -503,11 +654,15 @@ export function AgentWorkspace({
         !pendingRequest.current ||
         pendingRequest.current.text !== text ||
         pendingRequest.current.provider !== provider ||
+        pendingRequest.current.supervisor !== collaboration.enabled ||
+        pendingRequest.current.strategy !== activeStrategy ||
         pendingRequest.current.sid !== s.id
       )
         pendingRequest.current = {
           text,
           provider,
+          supervisor: collaboration.enabled,
+          strategy: activeStrategy,
           sid: s.id,
           id: crypto.randomUUID(),
         };
@@ -515,13 +670,14 @@ export function AgentWorkspace({
         message: text,
         provider,
         request_id: pendingRequest.current.id,
+        ...collaboration.payload,
       });
       if (!alive.current) return;
       setSession((old) => ({
         ...s,
         runs: [...(old?.runs || []).filter((r) => r.id !== run.id), run],
       }));
-      setMessage("");
+      setMessage(""); setOnce(false);
       pendingRequest.current = null;
       const list = await agent<Session[]>("/sessions");
       if (alive.current) setSessions(list);
@@ -537,8 +693,8 @@ export function AgentWorkspace({
     kind: string,
     preview?: Record<string, unknown>,
   ) {
-    if (loadingSession || (kind === "confirm" && readingHistory) || !mutation.current.enter()) return;
-    if (pendingAction === run.id && kind !== "reconcile") { mutation.current.leave(); return; }
+    if (loadingSession || pendingAction || (["confirm", "reconcile"].includes(kind) && readingHistory) ||
+        (kind === "confirm" && run.events_complete === false) || !mutation.current.enter()) return;
     setInspectedRun(run.id);
     setBusy(true); setError("");
     try {
@@ -557,7 +713,9 @@ export function AgentWorkspace({
     if (!mutation.current.enter()) return;
     setBusy(true);
     try {
-      const result = await agent<Run>("/runs/" + id);
+      // Read bounded pages; no unbounded run snapshot during uncertain
+      // business-result verification and never retry the original POST.
+      const result = await readRunComplete(id, token("portal"), { onUnauthorized: expired });
       if (!alive.current) return;
       replaceRun(result); setPendingAction(null); setError("");
       setStreamRevision(value => value + 1);
@@ -583,9 +741,10 @@ export function AgentWorkspace({
               disabled={busy || executing || readingHistory || Boolean(pendingAction)}
               onClick={() => {
                 selected.current++;
-                selectionRequest.current?.abort(); pageRequest.current?.abort();
+                selectionRequest.current?.abort(); pageRequest.current?.abort(); cancelDetailReaders();
                 setPages(null); setLoadingSession(false); setLoadingPage(false); setPageError("");
                 setSession(null);
+                discardMemoryDraft();
                 sessionStorage.removeItem("shop_agent_stack_session");
                 setError("");
               }}
@@ -637,7 +796,7 @@ export function AgentWorkspace({
                   aria-label="选择模型服务"
                   value={provider}
                   disabled={busy || executing || readingHistory || Boolean(pendingAction)}
-                  onChange={(e) => setProvider(e.target.value)}
+                  onChange={(e) => { setProvider(e.target.value); setSupervise(false); }}
                 >
                   {providers.map((p) => (
                     <option value={p.id} key={p.id} disabled={!p.configured}>
@@ -652,7 +811,8 @@ export function AgentWorkspace({
                 <button
                   className="icon-button"
                   aria-label="刷新会话"
-                  onClick={() => void select(session.id)}
+                  disabled={busy || loadingSession}
+                  onClick={() => { setSupervise(false); void select(session.id); }}
                 >
                   <RefreshCw size={16} />
                 </button>
@@ -665,7 +825,25 @@ export function AgentWorkspace({
                 API Key 后即可开始对话。
               </div>
             )}
-            {providers.find((p) => p.id === provider)?.test && (
+            {collaboration.available ? (
+              <SupervisorControls
+                enabled={collaboration.enabled}
+                local={local} strategy={activeStrategy} onStrategy={setStrategy}
+                disabled={busy || executing || readingHistory || Boolean(pendingAction)}
+                hasDraft={!!message}
+                onToggle={() => setSupervise(value => !value)}
+                onExample={() => {
+                  if (message) return;
+                  setMessage(supervisorExample);
+                  composerInput.current?.focus();
+                }}
+              />
+            ) : provider === "local_shop" ? (
+              <div className="agent-notice agent-hints">
+                只读选购 · 可问“烘焙时想称重”或“比较无线鼠标和键盘”。可选范围取决于本机目录，价格和库存以商城查询为准。中断后可在 5 分钟内原样重发。
+                <br />用本次会话最新的商品编号，例如“核验组合 G1×2 + G2×1，预算100元”。按规则核验商品，不查售后政策，不下单。
+              </div>
+            ) : currentProvider?.test && (
               <div className="agent-notice">
                 自动化验收模式：使用固定规则响应，未调用真实
                 AI。订单查询与售后提交仍连接真实本地业务服务。
@@ -696,7 +874,7 @@ export function AgentWorkspace({
                       { text: "查询我的售后进度", note: "查看申请进度与处理结果", icon: ShieldCheck },
                       { text: "帮我查找马克杯", note: "以实时商品信息为准", icon: ShoppingBag },
                     ].map(({ text, note, icon: Icon }) => (
-                      <button type="button" key={text} onClick={() => { setMessage(text); composerInput.current?.focus(); }}>
+                      <button type="button" key={text} onClick={() => { setMessage(text); setOnce(false); composerInput.current?.focus(); }}>
                         <Icon size={22} /><strong>{text}</strong><span>{note}</span><ArrowUpRight className="suggestion-arrow" size={16} />
                       </button>
                     ))}
@@ -723,8 +901,15 @@ export function AgentWorkspace({
                     <small className="agent-state" data-status={run.status}>
                       <Sparkles size={14} />
                       {labels[run.status] || run.status}
-                      {run.provider === "fixture" ? " · 非 AI 验收" : ""}
+                      {run.provider === "fixture" ? " · 非 AI 验收" : run.provider === "local_qwen" ? " · 本机 Qwen 规划" : run.provider === "local_shop" ? " · " + shoppingLabel(run.events) : ""}
                     </small>
+                    {needsEventPages(run) && (
+                      <p className="agent-partial" role="status">
+                        {detailError[run.id] ? "本轮历史记录读取未完成，已有内容保留；不会自动提交任何业务。" :
+                          "正在按页读取本轮历史记录…"}
+                        {detailError[run.id] && <button type="button" className="text-button" onClick={() => retryDetail(run.id)}>重试读取记录</button>}
+                      </p>
+                    )}
                     <Reply run={run} />
                     {run.events
                       .filter((e) => e.kind === "citations")
@@ -770,11 +955,11 @@ export function AgentWorkspace({
                             ).toLocaleTimeString("zh-CN")}
                             ，提交申请不代表退款已完成。
                           </small>
-                          {run.status === "WAITING_CONFIRMATION" && (
+                          {confirmationPreview(run) === e.id && (
                             <div className="agent-actions">
                               <button
                                 className="button"
-                                disabled={busy || readingHistory || pendingAction === run.id}
+                                disabled={busy || readingHistory || Boolean(pendingAction)}
                                 onClick={() =>
                                   void action(run, "confirm", e.data)
                                 }
@@ -783,7 +968,7 @@ export function AgentWorkspace({
                               </button>
                               <button
                                 className="button secondary"
-                                disabled={busy || loadingSession || pendingAction === run.id}
+                                disabled={busy || loadingSession || Boolean(pendingAction)}
                                 onClick={() => void action(run, "stop")}
                               >
                                 取消申请
@@ -801,7 +986,7 @@ export function AgentWorkspace({
                     {run.status === "UNCERTAIN" && (
                       <button
                         className="button secondary"
-                        disabled={busy || readingHistory}
+                        disabled={busy || readingHistory || Boolean(pendingAction)}
                         onClick={() => void action(run, "reconcile")}
                       >
                         核实提交结果
@@ -810,7 +995,7 @@ export function AgentWorkspace({
                     {["QUEUED", "RUNNING"].includes(run.status) && (
                       <button
                         className="text-button"
-                        disabled={busy || loadingSession || pendingAction === run.id}
+                        disabled={busy || loadingSession || Boolean(pendingAction)}
                         onClick={() => void action(run, "stop")}
                       >
                         <Square size={12} />
@@ -842,6 +1027,10 @@ export function AgentWorkspace({
                 void send();
               }}
             >
+              {(once || wantsMemory) && <div className="memory-composer-note" role="status">
+                {wantsMemory ? "先预览购物偏好，原话不会发给模型或写入对话。" :
+                  "仅本次使用，未保存为偏好。补充需求后再发送，消息会留在本对话。"}
+              </div>}
               <textarea
                 ref={composerInput}
                 rows={3}
@@ -849,7 +1038,7 @@ export function AgentWorkspace({
                 placeholder="向助手提问，或描述你需要的帮助…"
                 maxLength={2000}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => { setMessage(e.target.value); if (!e.target.value) setOnce(false); }}
                 onKeyDown={(e) => {
                   if (
                     e.key === "Enter" &&
@@ -862,6 +1051,7 @@ export function AgentWorkspace({
                 }}
               />
               <div className="agent-composer-toolbar">
+                <ShoppingMemoryButton onClick={() => setMemory({})} />
                 <span className="agent-composer-hint">
                   Enter 发送 <span>· Shift + Enter 换行</span>
                 </span>
@@ -879,7 +1069,7 @@ export function AgentWorkspace({
                     readingHistory ||
                     Boolean(pendingAction) ||
                     !message.trim() ||
-                    !providers.find((p) => p.id === provider)?.configured
+                    (!wantsMemory && !configured)
                   }
                 >
                   <ArrowUp size={20} />
@@ -892,10 +1082,13 @@ export function AgentWorkspace({
           </section>
         </div>
       )}
+      {signed && memory && (
+        <ShoppingMemory preview={memory.preview} onClose={closeMemory} onUnauthorized={expired} />
+      )}
       {deleteTarget && (
         <Modal title="删除对话" onClose={() => { if (!busy) setDeleteTarget(null); }}>
           <p>确定删除“{deleteTarget.title}”吗？</p>
-          <p className="muted">将删除这段对话的消息、执行记录与会话记忆，无法恢复。已创建的订单、售后和人工咨询不受影响。</p>
+          <p className="muted">将删除这段对话的消息、执行记录与会话记忆，无法恢复。删除对话不会删除购物偏好。已创建的订单、售后和人工咨询不受影响。</p>
           {deleteError && <p className="error" role="alert">{deleteError}</p>}
           <div className="input-row">
             <button className="button secondary" disabled={busy} onClick={() => setDeleteTarget(null)}>取消</button>

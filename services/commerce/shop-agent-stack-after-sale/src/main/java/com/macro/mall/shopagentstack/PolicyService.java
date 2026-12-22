@@ -45,8 +45,17 @@ public class PolicyService {
         db.queryForList("SELECT id FROM shop_agent_stack_policy WHERE id=? FOR UPDATE",family);
         var row=db.queryForMap("SELECT * FROM shop_agent_stack_policy WHERE id=? FOR UPDATE",id);
         if(!"DRAFT".equals(row.get("status"))) Asserts.fail("仅草稿可发布");
-        int newer=db.queryForObject("SELECT COUNT(*) FROM shop_agent_stack_policy p JOIN shop_agent_stack_policy_meta m ON m.policy_id=p.id WHERE m.family_id=? AND p.version>? AND p.status IN ('PUBLISHED','SUPERSEDED','WITHDRAWN')",Integer.class,family,row.get("version"));
-        if(newer>0) Asserts.fail("存在已发布过的更高版本，请新建修订");
+        // Use a current read after the family lock, even when an earlier consistent
+        // read preceded a concurrent publisher's commit.
+        var history=db.queryForList("""
+                SELECT p.id,p.version,p.status FROM shop_agent_stack_policy p
+                JOIN shop_agent_stack_policy_meta m ON m.policy_id=p.id
+                WHERE m.family_id=? AND p.status IN ('PUBLISHED','SUPERSEDED','WITHDRAWN') FOR UPDATE
+                """,family);
+        for(var prior:history) {
+            if(((Number)prior.get("version")).intValue()>((Number)row.get("version")).intValue())
+                Asserts.fail("存在已发布过的更高版本，请新建修订");
+        }
         String content=row.get("content").toString();
         int no=0;
         for(String paragraph:content.split("\\R+")) {
@@ -59,7 +68,11 @@ public class PolicyService {
             }
         }
         if(no==0) Asserts.fail("政策没有有效条款");
-        db.update("UPDATE shop_agent_stack_policy p JOIN shop_agent_stack_policy_meta m ON m.policy_id=p.id SET p.status='SUPERSEDED',m.effective_to=NOW(6) WHERE m.family_id=? AND p.status='PUBLISHED'",family);
+        for(var prior:history) {
+            if(!"PUBLISHED".equals(prior.get("status"))) continue;
+            db.update("UPDATE shop_agent_stack_policy SET status='SUPERSEDED' WHERE id=?",prior.get("id"));
+            db.update("UPDATE shop_agent_stack_policy_meta SET effective_to=NOW(6) WHERE policy_id=?",prior.get("id"));
+        }
         db.update("UPDATE shop_agent_stack_policy SET status='PUBLISHED',published_at=NOW() WHERE id=?",id);
         db.update("UPDATE shop_agent_stack_policy_meta SET effective_from=NOW(6),effective_to=NULL,index_status='READY' WHERE policy_id=?",id);
         enqueueIndex();
@@ -77,6 +90,54 @@ public class PolicyService {
         db.update("UPDATE shop_agent_stack_knowledge_epoch SET revision=revision+1 WHERE id=1");
         db.update("INSERT INTO shop_agent_stack_policy_index_job(revision) SELECT revision FROM shop_agent_stack_knowledge_epoch WHERE id=1");
     }
+    /**
+     * Lightweight customer-catalog checkpoint. This is NOT a replacement for
+     * execution-grant authentication; the portal controller checks the grant
+     * before exposing it to MCP.
+     *
+     * SQL NOW(6) and the revision are sampled in one statement. The next
+     * future effective_from/effective_to boundary is calculated from public,
+     * published, READY policy metadata only. A cached response is valid only
+     * while both the epoch AND boundary match a fresh checkpoint, and the
+     * database's own time remains strictly before the boundary. Direct SQL
+     * updates bypassing enqueueIndex() are not part of this protocol.
+     */
+    // Portal's ObjectMapper globally omits NULL fields. Force an explicit
+    // nextTransitionUs:null when no scheduled boundary exists: otherwise
+    // MCP correctly refuses a truncated checkpoint contract.
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+    public record CatalogCheckpoint(long epoch,long serverTimeUs,Long nextTransitionUs) {}
+    @Transactional(readOnly=true)
+    public CatalogCheckpoint checkpoint() {
+        return readCheckpoint(db);
+    }
+
+    static CatalogCheckpoint readCheckpoint(JdbcTemplate db) {
+        String publicMeta = " FROM shop_agent_stack_policy p JOIN shop_agent_stack_policy_meta m ON m.policy_id=p.id "
+                + "WHERE p.status='PUBLISHED' AND m.visibility='CUSTOMER' AND m.index_status='READY' ";
+        String sql = "SELECT e.revision epoch,"
+                + "CAST(UNIX_TIMESTAMP(NOW(6))*1000000.0 AS UNSIGNED) now_us,"
+                + "(SELECT CAST(UNIX_TIMESTAMP(MIN(m.effective_from))*1000000.0 AS UNSIGNED)"
+                + publicMeta + "AND m.effective_from>NOW(6)) next_start_us,"
+                + "(SELECT CAST(UNIX_TIMESTAMP(MIN(m.effective_to))*1000000.0 AS UNSIGNED)"
+                + publicMeta + "AND m.effective_to>NOW(6)) next_end_us "
+                + "FROM shop_agent_stack_knowledge_epoch e WHERE e.id=1";
+        Map<String,Object> row=db.queryForMap(sql);
+        Number epoch=(Number)row.get("epoch");
+        Number now=(Number)row.get("now_us");
+        if(epoch==null || now==null || epoch.longValue()<0 || now.longValue()<=0)
+            throw new IllegalStateException("INVALID_POLICY_CHECKPOINT");
+        Number start=(Number)row.get("next_start_us"),end=(Number)row.get("next_end_us");
+        Long boundary=start==null ? null : start.longValue();
+        if(end!=null) boundary=boundary==null ? end.longValue()
+                                              : Math.min(boundary,end.longValue());
+        // A non-future boundary is not safe to reuse. It can only originate
+        // from malformed clock or SQL metadata, so force an explicit failure.
+        if(boundary!=null && boundary<=now.longValue())
+            throw new IllegalStateException("INVALID_POLICY_BOUNDARY");
+        return new CatalogCheckpoint(epoch.longValue(),now.longValue(),boundary);
+    }
+
     public Map<String,Object> indexState() {
         return Map.of("epoch",db.queryForObject("SELECT revision FROM shop_agent_stack_knowledge_epoch WHERE id=1",Long.class),
             "jobs",db.queryForList("SELECT * FROM shop_agent_stack_policy_index_job ORDER BY revision DESC LIMIT 10"));

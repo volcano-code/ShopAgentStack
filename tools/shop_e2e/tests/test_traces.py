@@ -116,3 +116,27 @@ def test_preflight_java_artifacts_cannot_dirty_source_checkout():
     assert upload['with']['path']=='.local/java-tracing/'
     result=subprocess.run(['git','check-ignore','--no-index','-q','.local/java-tracing/tests.json'],cwd=ROOT)
     assert result.returncode==0
+
+
+def test_planner_and_retrieval_need_a_continuous_path_to_java():
+    data=payload("agent")
+    groups=data["resourceSpans"]
+    def span(index):
+        return groups[index-1]["scopeSpans"][0]["spans"][0]
+    span(3)["name"]="agent.plan"
+    groups.append(deepcopy(groups[4]))
+    span(8).update(name="retrieval.search",spanId=f"{8:016x}",parentSpanId=f"{5:016x}")
+    span(6)["parentSpanId"]=f"{8:016x}"
+    span(2)["attributes"]=[{"key":"shop.strategy","value":{"stringValue":"plan_execute"}}]
+    assert t.verify(data,TID,"planning")["verified"]
+    span(6)["parentSpanId"]=f"{5:016x}"
+    with pytest.raises(ValueError):
+        t.verify(data,TID,"planning")
+
+
+def test_strategy_cannot_be_a_customer_identifier():
+    data=payload("agent")
+    data["resourceSpans"][1]["scopeSpans"][0]["spans"][0]["attributes"]=[
+        {"key":"shop.strategy","value":{"stringValue":"user-59882"}}]
+    with pytest.raises(ValueError):
+        t.verify(data,TID,"agent")

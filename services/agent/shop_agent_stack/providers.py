@@ -6,6 +6,7 @@ import re
 from urllib.parse import urlsplit
 import httpx
 from .observability import observe_provider
+from . import local_planner, local_shop
 
 PRESETS = {"deepseek": ("DeepSeek", "https://api.deepseek.com"), "openai": ("OpenAI", "https://api.openai.com/v1"),
            "kimi": ("Kimi", "https://api.moonshot.cn/v1"), "custom": ("自定义兼容接口", "")}
@@ -27,11 +28,23 @@ def public_providers():
         result.append({k: config[k] for k in ("id", "label", "model")} | {"configured": bool(config["key"] and config["model"] and config["url"]), "test": False})
     if os.getenv("SHOP_AGENT_STACK_ENABLE_TEST_PROVIDER") == "true":
         result.append({"id": "fixture", "label": "回归测试引擎（非 AI）", "model": "deterministic-fixture", "configured": True, "test": True})
+    if local_planner.enabled():
+        result.append(dict(id=local_planner.PROVIDER,model="Qwen3.5-2B",configured=True,label="本机只读规划",test=False))
+    if local_shop.enabled():
+        result.append(dict(id=local_shop.PROVIDER,model="Qwen3.5-2B",configured=True,label="本机选购助手",test=False))
     return result
 
 
 @observe_provider
 async def complete(provider: str, messages: list, tools: list, config=None, on_delta=None, max_output_tokens=1024):
+    if provider == local_shop.PROVIDER:
+        if config is not None or on_delta is not None:
+            raise ValueError(local_shop.INVALID)
+        return await local_shop.complete(messages, tools, max_output_tokens)
+    if provider == local_planner.PROVIDER:
+        if config is not None or on_delta is not None:
+            raise ValueError(local_planner.INVALID)
+        return await local_planner.complete(messages, tools, max_output_tokens)
     if provider == "fixture":
         if os.getenv("SHOP_AGENT_STACK_ENABLE_TEST_PROVIDER") != "true":
             raise ValueError("测试引擎未启用")
@@ -46,6 +59,9 @@ async def complete(provider: str, messages: list, tools: list, config=None, on_d
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("模型地址必须是无凭据、无查询参数的 HTTPS 基础地址")
     body = {"model": config["model"], "messages": messages}
+    if provider == "deepseek" and config["model"] == "deepseek-flash":
+        # Keep multi-turn tool use stateless across runs, without saving private reasoning.
+        body["thinking"] = {"type": "disabled"}
     if tools:
         body.update(tools=tools, tool_choice="auto")
     if not isinstance(max_output_tokens, int) or not 1 <= max_output_tokens <= 4096:
@@ -141,6 +157,26 @@ async def fixture(messages):
         elif "测试补查" in question and "测试补查" in payload["query"]:
             decision.update(decision="retry",evidence_ids=[],query="ShopAgentStack 商城整单售后申请范围指引")
         return {"role":"assistant","content":json.dumps(decision,ensure_ascii=False)},{}
+    from .fixture_routes import resolve
+    routed = resolve(messages)
+    if routed is not None:
+        return routed
+    # Explicit non-AI comparison demo: choose the first two currently available cups.
+    # No catalogue IDs are invented and no model failures fall back to this path.
+    if messages[0].get("content", "").startswith("本轮只做商品比较") and "杯" in user:
+        if messages[-1]["role"] != "tool":
+            name, args = "search_products", {"query": "杯"}
+        else:
+            rows = json.loads(messages[-1]["content"]).get("products", [])
+            if len(rows) < 2:
+                return {"role": "assistant", "content": "需要两件在售商品。"}, {}
+            name, args = "compare_products", {"product_ids": [p["id"] for p in rows[:2]]}
+        return {"role": "assistant", "tool_calls": [{"id": "fixture_" + name,
+            "type": "function", "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}, {}
+    from .shopping_fixture import recommend
+    recommendation = recommend(messages)
+    if recommendation is not None:
+        return recommendation
     if "测试慢响应" in user:
         await asyncio.sleep(8)
     if messages[-1]["role"] == "tool":
@@ -161,6 +197,8 @@ async def fixture(messages):
         name, args = "list_my_after_sales", {}
     elif re.search(r"订单\s*#?(\d+)", user):
         name, args = "get_my_order", {"order_id": int(re.search(r"订单\s*#?(\d+)", user)[1])}
-    else:
+    elif "订单" in user:
         name, args = "list_my_orders", {}
+    else:
+        return {"role": "assistant", "content": "请说明要查询的商品、订单或售后问题。"}, {}
     return {"role": "assistant", "content": None, "tool_calls": [{"id": "fixture_call", "type": "function", "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}]}, {}

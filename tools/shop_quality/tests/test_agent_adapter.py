@@ -1,9 +1,7 @@
 """Fixture/real-Store contract tests only; never a model benchmark."""
 from copy import deepcopy
 import hashlib
-import importlib.util
 import json
-from pathlib import Path
 import time
 import pytest
 from tools.shop_quality.agent_adapter import adapt
@@ -130,10 +128,8 @@ def test_recorded_mode_is_not_rebranded_as_live_benchmark():
 
 def test_actual_sqlite_store_snapshot_can_be_adapted(tmp_path):
     # Use the unmodified real Store class; only the run event producer is synthetic.
-    path=Path(__file__).resolve().parents[3]/'services/agent/shop_agent_stack/store.py'
-    spec=importlib.util.spec_from_file_location('real_store_for_adapter',path)
-    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    store=module.Store(str(tmp_path/'actual.sqlite'))
+    from services.agent.shop_agent_stack.store import Store
+    store=Store(str(tmp_path/'actual.sqlite'))
     sid=store.new_session(1)['id']
     begin=time.monotonic()
     rid,_=store.create_run(sid,1,'request-1','synthetic-private-prompt','fixture')

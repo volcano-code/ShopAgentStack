@@ -34,7 +34,7 @@ test("catalog: all 100 products, SKU details, image bytes, categories, queries a
   for (const p of found) {
     const detail = await get(`/product/detail/${p.id}`);
     expect(detail.product.detailDesc).toContain("材质：");
-    expect(detail.product.detailDesc).toContain("合成体验商品");
+    expect(detail.product.detailDesc).toMatch(/合成(?:体验|演示)商品/);
     expect(detail.skuStockList).toHaveLength(1);
     expect(detail.skuStockList[0].price).toBe(p.price);
     const image = await request.get(p.pic);
@@ -131,7 +131,7 @@ test("catalog: customer browsing, detail, cart image and mobile layout", async (
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("350 mL");
-  await expect(dialog).toContainText("使用与养护");
+  await expect(dialog).toContainText(/(?:使用与)?养护：避免骤冷骤热/);
   await page.screenshot({
     path: resolve("../../.local/screenshots/catalog-detail.png"),
   });

@@ -5,6 +5,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const publish = process.argv.includes('--publish');
+const verify = process.argv.includes('--verify-only');
+if (publish && verify) throw Error('Choose either --verify-only or --publish');
 const hash = s => createHash('sha256').update(s).digest('hex');
 const catalog = JSON.parse(readFileSync(resolve(root, 'knowledge/catalog-v2.json'), 'utf8'));
 function tsv(path) {
@@ -24,15 +26,20 @@ const plans = catalog.policies.map(p => {
     throw Error('Catalog is stale or visibility invalid; rebuild and review');
   return {source_id:p.id, title:p.title, visibility, content:clauses.join('\n'), clauses:p.clauses};
 });
-if (!publish) {
+if (!publish && !verify) {
   console.log(JSON.stringify({mode:'review-only',customer:customer.length,staff:staff.length,mutations:0}));
 } else {
   const credentials = JSON.parse(readFileSync(resolve(root,'.local/p1-accounts.json'),'utf8').replace(/^\uFEFF/,''));
   const admin = credentials.find(a=>a.role==='ADMIN');
-  const base = 'http://127.0.0.1:18030/api/admin';
+  const local = 'http://127.0.0.1:18030';
+  const origin = verify ? process.env.SHOP_AGENT_STACK_WEB_URL || local : local;
+  if (!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(origin) || Number(new URL(origin).port) > 65535)
+    throw Error('Expected a local demo origin');
+  const base = origin + '/api/admin';
   let token = '';
   async function call(path, body) {
-    const response = await fetch(base+path,{method:body===undefined?'GET':'POST',
+    if (verify && body !== undefined && path !== '/admin/login') throw Error('Verification cannot mutate policies');
+    const response = await fetch(base+path,{redirect:'error',method:body===undefined?'GET':'POST',
       headers:{'Content-Type':'application/json',...(token?{Authorization:token}:{})},
       body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
     const result = await response.json();
@@ -57,6 +64,8 @@ if (!publish) {
   const existing=await list();
   for(const p of plans) {
     const matches=existing.filter(r=>r.title===p.title);
+    if(verify && (matches.length!==1 || matches[0].status!=='PUBLISHED' || matches[0].clause_count!==3))
+      throw Error('Expected a published policy: '+p.source_id);
     if(matches.length>1 || matches.some(r=>r.content!==p.content || r.visibility!==p.visibility || !['DRAFT','PUBLISHED'].includes(r.status)))
       throw Error(`Policy conflict ${p.source_id}; review and revise explicitly`);
   }
@@ -77,7 +86,7 @@ if (!publish) {
     mapping.push({source_id:p.source_id,policy_id:row.id,version:row.version,visibility:p.visibility,
       clauses:p.clauses.map((c,i)=>({source_clause_id:c.id,clause_no:i+1,content_hash:c.sha256,
         citation_id:`P${row.id}V${row.version}C${i+1}`}))});
-    save(false);
+    if(publish) save(false);
     if(row.status==='DRAFT') {await call(`/shop_agent_stack/policies/${row.id}/publish`,{});published++;}
   }
   const after=await list();
@@ -87,6 +96,6 @@ if (!publish) {
       throw Error(`Post-publication validation failed ${p.source_id}`);
   }
   save(true);
-  console.log(JSON.stringify({mode:'local-published',created,published,verified:mapping.length,
+  console.log(JSON.stringify({mode:verify?'verified-only':'local-published',created,published,verified:mapping.length,
     customer:customer.length,staff:staff.length,mapping:'.local/policy-library-v2-import.json'}));
 }

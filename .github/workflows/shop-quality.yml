@@ -35,6 +35,8 @@ jobs:
           git rev-parse HEAD HEAD^{tree} > artifacts/quality/source.txt
           git ls-files -s -- .github/workflows/shop-quality.yml services/agent/requirements.lock apps/web/package-lock.json services/commerce/pom.xml >> artifacts/quality/source.txt
           cat artifacts/quality/source.txt
+      - name: Check public demo inputs before installing dependencies
+        run: python -B -m tools.shop_quality.m60_release
       - name: Install separate tooling dependencies (do not change Agent lock)
         run: python -m pip install -r tools/shop_quality/requirements-test.txt -r tools/shop_observability/requirements.txt
       - name: Test evaluator, workflow contract, and SDK instrumentation
@@ -169,19 +171,116 @@ jobs:
         run: |
           mkdir -p artifacts/agent
           git rev-parse HEAD HEAD^{tree} > artifacts/agent/source.txt
-          git ls-files -s -- .github/workflows/shop-quality.yml services/agent/Dockerfile services/agent/requirements.lock services/agent/requirements-otel.txt >> artifacts/agent/source.txt
+          git ls-files -s -- .github/workflows/shop-quality.yml services/agent/Dockerfile services/agent/requirements.lock services/agent/requirements-observability.txt >> artifacts/agent/source.txt
           cat artifacts/agent/source.txt
       - name: Build actual Agent Dockerfile with requirements.lock
         run: docker build --build-arg SHOP_AGENT_STACK_WITH_OTEL=${{ matrix.otel }} --tag shop-agent-quality:ci services/agent
       - name: Unit and contract tests with no outbound network
         run: |
           docker run --name "$CONTAINER_NAME" -e SHOP_AGENT_STACK_REQUIRE_REAL_MCP_TEST=${{ matrix.otel }} --network none --cap-drop ALL --security-opt no-new-privileges --tmpfs /data:rw,uid=10001,gid=10001,mode=700 shop-agent-quality:ci python -m pytest tests -q --junitxml=/tmp/agent-tests.xml
+      - name: Verify evaluation contracts, frozen data and A2A planner (no model or network)
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,size=128m -v "$GITHUB_WORKSPACE:/checkout:ro" \
+            -w /checkout -e PYTHONPATH=/checkout/services/agent shop-agent-quality:ci \
+            sh -ec '
+              echo "Evaluation before M5.8"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/evaluation.xml evaluation --ignore=evaluation/test_m58_evaluate.py
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern evaluation.xml
+              echo "A2A policy planner"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/planner.xml services/policy_planner/tests
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern planner.xml
+              echo "M5.5 release"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m55.xml experiments/m55
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m55.xml
+              echo "M5.6 release"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m56.xml experiments/m56
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m56.xml
+              echo "M5.7 release"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m57.xml experiments/m57
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m57.xml
+            ' | tee artifacts/agent/evaluation.txt
+      # M5.8 tests live under evaluation. Count them here once with the later shopping experiments.
+      - name: Check offline shopping experiments and report executed counts by suite
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,size=128m -v "$GITHUB_WORKSPACE:/checkout:ro" \
+            -w /checkout -e PYTHONPATH=/checkout/services/agent shop-agent-quality:ci \
+            sh -ec '
+              echo "M5.8 shopping judgments"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m58.xml evaluation/test_m58_evaluate.py
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m58.xml
+              echo "M5.9 paired ablation"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m59.xml experiments/m59
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m59.xml
+              echo "M5.10 selection"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m510.xml experiments/m510
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m510.xml
+              echo "M5.11 semantic recall"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m511.xml experiments/m511
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m511.xml
+              echo "M5.11.6 language"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m5116.xml experiments/m5116
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m5116.xml
+              echo "M6.1 constraints"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m61.xml experiments/m61
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m61.xml
+              echo "M6.2 regressions including the archive-v1 manifest lock"
+              python -m pytest -v -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m62.xml experiments/m62
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m62.xml
+              echo "M6.2R offline regressions"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m62r.xml experiments/m62r
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m62r.xml
+              echo "M6.3 task recovery and grading contracts"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m63.xml experiments/m63
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m63.xml
+              echo "M6.4 offline evaluation and blind review contracts"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m64.xml experiments/m64
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m64.xml
+              echo "M6.5 offline cross-session memory contracts"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m65.xml experiments/m65
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m65.xml
+              echo "M6.6 bounded collaboration and skill contracts"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m66.xml experiments/m66
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m66.xml
+              echo "M6.7 offline runtime, inference and catalog contracts"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m67.xml experiments/m67
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m67.xml
+              echo "M6.8 offline data, evaluation and inference contracts"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m68.xml experiments/m68
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m68.xml
+              echo "M6.9 offline release rehearsal contracts"
+              python -m pytest -q -rs --strict-markers -p no:cacheprovider --junitxml=/tmp/m69.xml tools/shop_e2e/tests/test_m69_freeze.py
+              python -m tools.shop_quality.junit_gate --root /tmp --pattern m69.xml
+            ' | tee artifacts/agent/shopping.txt
       - name: Collect report (missing report is a failure)
         if: always()
         run: |
           mkdir -p artifacts/agent
           docker cp "$CONTAINER_NAME:/tmp/agent-tests.xml" artifacts/agent/tests.xml
           python -m tools.shop_quality.junit_gate --root artifacts/agent --pattern 'tests.xml'
+      - name: Verify executed M2.3 fault matrix and record bounded admission evidence
+        env:
+          PYTHONPATH: services/agent
+          GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python -m tools.shop_quality.m23_evidence \
+            --junit artifacts/agent/tests.xml \
+            --out artifacts/agent/m23-admission-evidence.json \
+            --requests 40 --workers 12 --trials 5
+      - name: Measure M2.4 versioned BM25 index reuse in network-isolated Agent image
+        env:
+          GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # This never connects to Java, a model, an index worker or the network.
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,size=64m \
+            --cap-drop ALL --security-opt no-new-privileges \
+            shop-agent-quality:ci python -m shop_agent_stack.policy_cache_bench \
+            --iterations 40 > artifacts/agent/m24-policy-cache-raw.json
+          python -m tools.shop_quality.m24_cache_gate \
+            --evidence artifacts/agent/m24-policy-cache-raw.json \
+            --out artifacts/agent/m24-policy-cache-validated.json \
+            --iterations 40
       - name: Remove only this job's container
         if: always()
         run: |

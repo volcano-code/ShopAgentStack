@@ -15,13 +15,15 @@
 
 ## 测试入口
 
-以下命令在仓库根目录、已准备依赖和合成目录的测试环境执行。它们会创建账号、订单和政策，应使用专门的测试数据库，不要对展示或其他有用数据直接运行。
+当前版本先按[离线回归](m60-release.md)检查依赖和源码，再按 [M6.9 复现指南](m69-freeze.md)运行真实服务、三端浏览器和故障演练。浏览器采用的回归测试引擎和本机受限规划分别记录。选品、长程任务和独立评测的样本范围见[评测与签收](m64-evaluation.md)。
+
+以下列出前端命令及旧版 PowerShell 测试入口。旧脚本只用于匹配的[旧部署环境](getting-started.md)。业务测试会创建账号、订单和政策，须使用独立测试数据库。
 
 | 范围 | 命令 | 说明 |
 |---|---|---|
 | Java 构建与领域回归 | `pwsh -File scripts/build-p0.ps1` | 干净构建、事务、库存、权限与订单归属 |
 | 前端构建 | `npm --prefix apps/web run build` | TypeScript 与 Vite |
-| 前端单元测试 | `npm --prefix apps/web run test:unit` | 时间格式与偏移 |
+| 前端单元测试 | `npm --prefix apps/web run test:unit` | 日期、导入、Agent 传输、页面加载、包体预算、历史和事件分页 |
 | 完整 MCP / 浏览器 / 业务验证 | `pwsh -File scripts/verify-p2.ps1` | 显式启用确定性测试模型，结束时恢复普通模式；不调用外部模型 |
 | 在线检索及故障恢复 | `pwsh -File scripts/verify-p3c.ps1` | 包含 Milvus 停止与恢复，必须单独运行 |
 | 退款故障验证 | `pwsh -File scripts/verify-p4.ps1` | 包含消息队列和消费者故障，必须单独运行 |

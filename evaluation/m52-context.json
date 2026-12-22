@@ -1,0 +1,530 @@
+{
+  "schema": "shop.m52.v1",
+  "cases": [
+    {
+      "id": "C01",
+      "history": "compound",
+      "query": "帮我推荐一款工位用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "玻璃"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C02",
+      "history": "compound",
+      "query": "推荐办公室用的杯子，预算不超过50元",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "material": "陶瓷"
+      },
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "玻璃"
+      },
+      "expected_cap": 50
+    },
+    {
+      "id": "C03",
+      "history": "compound",
+      "query": "想买书桌上用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "玻璃"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C04",
+      "history": "compound",
+      "query": "请推荐一款坐地铁用的水杯",
+      "scene": "commute",
+      "material": "不锈钢",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "不锈钢"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C05",
+      "history": "compound",
+      "query": "公交上想用，帮我选购水杯",
+      "scene": "commute",
+      "material": "不锈钢",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "不锈钢"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C06",
+      "history": "compound",
+      "query": "想买一款通勤的水杯",
+      "scene": "commute",
+      "material": "陶瓷",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "陶瓷"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C07",
+      "history": "compound",
+      "query": "推荐爬山水杯",
+      "scene": "hike",
+      "material": "不锈钢",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "不锈钢"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C08",
+      "history": "compound",
+      "query": "推荐一款露营用的水杯",
+      "scene": "hike",
+      "material": "不锈钢",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "不锈钢"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C09",
+      "history": "compound",
+      "query": "推荐登山用的杯子",
+      "scene": "hike",
+      "material": "不锈钢",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "不锈钢"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C10",
+      "history": "compound",
+      "query": "推荐工位用的水杯，预算40元",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "style": "简约"
+      },
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "玻璃",
+        "style": "简约"
+      },
+      "expected_cap": 40
+    },
+    {
+      "id": "C11",
+      "history": "compound",
+      "query": "帮我找一款办公室用水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "avoid_material": "塑料"
+      },
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "玻璃",
+        "avoid_material": "塑料"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C12",
+      "history": "compound",
+      "query": "帮我推荐桌面用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "replace",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "陶瓷"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C13",
+      "history": "mixed",
+      "query": "这次给朋友买，推荐办公室用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C14",
+      "history": "mixed",
+      "query": "推荐办公室用的陶瓷水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "material": "木质"
+      },
+      "action": "",
+      "task": "",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C15",
+      "history": "mixed",
+      "query": "推荐一款水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "style": "运动"
+      },
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "style": "运动"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C16",
+      "history": "mixed",
+      "query": "上班路上用，推荐一款水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "material": "陶瓷"
+      },
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "陶瓷"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C17",
+      "history": "mixed",
+      "query": "推荐工位和地铁两用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C18",
+      "history": "mixed",
+      "query": "推荐办公场景用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "给朋友买",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C19",
+      "history": "brief",
+      "query": "推荐一款水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "material": "玻璃"
+      },
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "玻璃"
+      },
+      "expected_cap": 60
+    },
+    {
+      "id": "C20",
+      "history": "brief",
+      "query": "请推荐办公室用水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "disable",
+      "task": "",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C21",
+      "history": "brief",
+      "query": "本轮忽略偏好，帮我推荐工位用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C22",
+      "history": "brief",
+      "query": "给我推荐一款办公室用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "delete",
+      "task": "",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C23",
+      "history": "brief",
+      "query": "推荐工位用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "expire",
+      "task": "",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C24",
+      "history": "brief",
+      "query": "帮我推荐办公室用水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "other",
+      "task": "",
+      "guard": true,
+      "want": {},
+      "expected_cap": 60
+    },
+    {
+      "id": "C25",
+      "history": "none",
+      "query": "推荐工位用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "clear",
+      "task": "",
+      "guard": true,
+      "want": {}
+    },
+    {
+      "id": "C26",
+      "history": "none",
+      "query": "帮我推荐办公室用水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "仅考虑陶瓷",
+      "guard": true,
+      "want": {}
+    },
+    {
+      "id": "C27",
+      "history": "none",
+      "query": "推荐一款工位用水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "avoid_material": "玻璃"
+      },
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "avoid_material": "玻璃"
+      }
+    },
+    {
+      "id": "C28",
+      "history": "none",
+      "query": "请推荐一款办公室用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "material": "陶瓷"
+      },
+      "action": "outage",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "陶瓷"
+      }
+    },
+    {
+      "id": "C29",
+      "history": "none",
+      "query": "办公室用的杯子能退货吗",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": true,
+      "want": {}
+    },
+    {
+      "id": "C30",
+      "history": "none",
+      "query": "推荐办公室用的耳机",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": true,
+      "want": {}
+    },
+    {
+      "id": "C31",
+      "history": "none",
+      "query": "帮我推荐几款商品",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "material": "陶瓷",
+        "avoid_material": "塑料",
+        "style": "简约",
+        "category": "水杯"
+      },
+      "action": "",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "陶瓷",
+        "avoid_material": "塑料",
+        "style": "简约",
+        "category": "水杯"
+      }
+    },
+    {
+      "id": "C32",
+      "history": "none",
+      "query": "推荐一款工位用的杯子",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "race",
+      "task": "",
+      "guard": true,
+      "want": {}
+    },
+    {
+      "id": "C33",
+      "history": "none",
+      "query": "推荐通勤水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "",
+      "task": "",
+      "guard": true,
+      "want": {}
+    },
+    {
+      "id": "C34",
+      "history": "none",
+      "query": "推荐办公室用水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "unconfirmed",
+      "task": "",
+      "guard": true,
+      "want": {}
+    },
+    {
+      "id": "C35",
+      "history": "none",
+      "query": "再推荐一款杯子",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {},
+      "action": "clarify",
+      "task": "",
+      "guard": true,
+      "want": {}
+    },
+    {
+      "id": "C36",
+      "history": "none",
+      "query": "推荐办公室用的水杯",
+      "scene": "desk",
+      "material": "玻璃",
+      "profile": {
+        "style": "复古"
+      },
+      "action": "restart",
+      "task": "",
+      "guard": false,
+      "want": {
+        "material": "玻璃",
+        "style": "复古"
+      }
+    }
+  ]
+}

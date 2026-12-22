@@ -104,3 +104,17 @@ Original administrator catalog UI, role-checked API, inventory adjustment audit 
 ## Simulated order fulfillment
 
 Original fulfillment service, two role-scoped controllers, shipment event schema, frontend and tests use existing dependencies. The mall-derived `OmsPortalOrderServiceImpl.java` additionally delegates receipt confirmation to the original ShopAgentStack fulfillment state machine. Its upstream authorship and modification notice are retained. No carrier SDK, external shipment data or private implementation is imported.
+
+## M4.3–M4.5 interoperability verification
+
+The independent probe in `scripts/check_m43_interop.py` uses a2a-sdk 1.4.1 (Apache-2.0) in a separate test environment. The SDK and HTTPX are installed from `scripts/requirements-m43-interop.txt`. Their distributions and model weights are excluded from the source archive.
+
+## M5.2 phrase embeddings
+
+The public phrase vectors in `memory_vectors.py` were computed locally with BAAI/bge-small-zh-v1.5 at revision 7999e1d3359715c523056ef9478215996d62a620. The build script verifies the local weights and quantizes the resulting vectors. Neither model weights nor customer records are included.
+
+## Local model experiments and release media
+
+The optional CPU and GPU experiments use a separately acquired Qwen3.5-2B snapshot. The revision is pinned in `experiments/m55/protocol.py` and file digests are listed in `experiments/m55/snapshot.json`. The release excludes base weights, model caches, LoRA tensors and container images. Review the model provider's terms for any separate distribution.
+
+The M6.9 source distribution includes only the 13 maintainer-supplied screenshots listed in `docs/assets/screenshots/manifest.json`. Ten historical local captures from M3, M4.1, M4.2 and M4.3 are excluded. The M6.9 architecture diagram and demo video illustrate synthetic workflows using project graphics. The video reconstructs separate experiment traces and does not contain customer recordings.

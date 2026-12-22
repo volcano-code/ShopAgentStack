@@ -255,6 +255,8 @@ def restore(archive: Path, key_file: Path, target: Path, port: int, confirmation
             if name not in ('owner.json', 'compose.json'):
                 _copy(payload / 'snapshot' / name, target / name)
         (target / 'agent-key').chmod(0o644)
+        if options.get('a2a'):
+            (target / 'planner-key').chmod(0o644)
         owner = {**original, 'root': str(ROOT.resolve()), 'project': project, 'options': options,
                  'recovery': {'images': meta['images'], 'rabbit_hostname': meta['rabbit_hostname']}}
         ds.write_private(target / 'owner.json', json.dumps(owner, indent=2))

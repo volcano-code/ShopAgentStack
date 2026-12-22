@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "suite": "m3-tasks.json",
+  "canonical_sha256": "42e3822666a379d6270e3e051c40fbf5d1004c83e60c519c31c442fda80c9acb",
+  "raw_sha256": "e52bfff561ca7c9b9cdac32dcd2282e2e5cdbf1ba9183cd5bf6e4969f110e474",
+  "splits": {
+    "dev": "4bc74f08cd5bd5a5f5420953d92c7da57ae1c13aa43027bee31adc94e38aa651",
+    "frozen": "681404abff9240bbccc883353fbcd1f21d3dc45c6f5c0104c2db6cae12bb9c04"
+  }
+}

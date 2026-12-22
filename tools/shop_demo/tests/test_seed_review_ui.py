@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[3]
 
 def sources(checkout):
     for name in ("catalog", "knowledge"):
-        shutil.copytree(ROOT/name, checkout/name)
+        shutil.copytree(ROOT/name, checkout/name, dirs_exist_ok=True)
     shutil.copytree(ROOT/"apps/web/public/products",checkout/"apps/web/dist/products")
 
 

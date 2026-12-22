@@ -4,9 +4,26 @@ import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
+// Resolve the database before creating an unpaid order. Do not clean a different stack.
+function fixtureMysql(baseURL: string | undefined) {
+  const state = process.env.SHOP_AGENT_STACK_TEST_STATE;
+  if (!state && baseURL === "http://127.0.0.1:18030") return "shop_agent_stack-p0-mysql-1";
+  if (!state) throw new Error("Set SHOP_AGENT_STACK_TEST_STATE for an isolated demo");
+  const owner = JSON.parse(readFileSync(resolve(state, "owner.json"), "utf8"));
+  if (!/^shop-demo-[a-f0-9]{32}$/.test(owner.project) || !owner.options.fixture ||
+      owner.options.model_network || baseURL !== `http://127.0.0.1:${owner.options.port}`)
+    throw new Error("Wrong demo fixture");
+  const name = owner.project + "-mysql-1";
+  const label = execFileSync("docker", ["inspect", "--format",
+    '{{index .Config.Labels "io.shopagentstack.demo"}}', name], { encoding: "utf8" }).trim();
+  if (label !== owner.project) throw new Error("Unowned fixture database");
+  return name;
+}
+
 test("checkout creates a pending order with atomic stock reservation", async ({
-  request,
+  request, baseURL,
 }) => {
+  const db = fixtureMysql(baseURL);
   const username = "catalog_" + randomUUID().slice(0, 8),
     password = randomUUID() + "Aa9!",
     telephone = "000" + String(Date.now()).slice(-8);
@@ -82,7 +99,7 @@ test("checkout creates a pending order with atomic stock reservation", async ({
       [
         "exec",
         "-i",
-        "shop_agent_stack-p0-mysql-1",
+        db,
         "sh",
         "-c",
         'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -ushop_agent_stack -Dshop_agent_stack',
@@ -181,7 +198,7 @@ test("administrator catalog UI, role checks and reversible inventory lifecycle",
     const response = await saved;
     payload = response.request().postDataJSON();
     expect((await response.json()).code).toBe(200);
-    await expect(page.getByRole("status")).toContainText("调整已保存");
+    await expect(page.getByRole("status").filter({ hasText: "调整已保存" })).toBeVisible();
     expect((await call("/10001/changes", payload)).code).toBe(200);
     expect((await call("/10001")).data.skus[0].stock).toBe(sku.stock + 3);
     expect((await call("/10001/changes", { ...payload, value: 4 })).code).toBe(

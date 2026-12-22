@@ -73,7 +73,12 @@ export function AccountSettings({
     if (side === "portal")
       accountApi<Config>("/settings/providers/" + selected)
         .then((c) => {
-          if (active) setConfig(c);
+          if (!active) return;
+          if (c.provider !== selected) {
+            setError("模型配置与当前服务不匹配，请重新选择服务");
+            return;
+          }
+          setConfig(c);
         })
         .catch((e) => {
           if (active) setError(e.message);
@@ -103,7 +108,7 @@ export function AccountSettings({
   }
   async function saveModel(e: FormEvent) {
     e.preventDefault();
-    if (!config) return;
+    if (config?.provider !== selected) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -289,7 +294,7 @@ export function AccountSettings({
                   </button>
                 ))}
               </div>
-              {config ? (
+              {config?.provider === selected ? (
                 <form className="form-stack" onSubmit={saveModel}>
                   <label>
                     模型名称

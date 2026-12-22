@@ -33,7 +33,7 @@ test("delete conversation requires confirmation, handles conflicts and clears se
   await expect(remove).toBeVisible();
   await remove.click();
   await page.getByRole("button", { name: "确认删除", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("请先停止执行");
+  await expect(page.getByRole("alert")).toHaveText("操作状态已变化，请先核实结果。");
   await expect(remove).toBeAttached();
   conflict = false;
   await page.getByRole("button", { name: "确认删除", exact: true }).click();

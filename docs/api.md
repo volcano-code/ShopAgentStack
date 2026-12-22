@@ -36,6 +36,12 @@ Portal/Admin使用 `Authorization: Bearer …`；登录响应返回token及token
 | Agent | `DELETE /sessions/{sid}` | 删除本人已结束的会话、消息与任务记忆；未决操作返回 409 |
 | Agent | `POST /sessions/{sid}/runs` | 创建运行；request_id 用于幂等重试 |
 | Agent | `GET /runs/{rid}/events` | 本人运行的 SSE 事件，支持 after 游标 |
+| Agent | `GET /runs/{rid}/events/page` | 分页回读本人运行已经保存的事件 |
+| Agent | `POST /runs/{rid}/confirm` | 显式确认当前售后预览，提交资格由 Java 复查 |
+| Agent | `POST /runs/{rid}/reconcile` | 操作结果未知时回读 Java 状态，不再次提交申请 |
+| Agent | `POST /runs/{rid}/stop` | 请求停止当前运行，未决预览须按业务状态核对 |
+| Agent | `GET/POST /shopping-memory` | 本人账户偏好。写入须确认并携带当前版本，详见[范围与失效规则](m65-memory.md) |
+| Agent | `POST /shopping-memory/preview` | 提取偏好候选供确认，不直接保存新偏好 |
 
 人工咨询接口、客服售后与政策管理的具体参数见对应 [controller](../services/commerce/mall-admin/src/main/java/com/macro/mall/shopagentstack/admin)；Agent API看 [app.py](../services/agent/shop_agent_stack/app.py)。上游 API 存在不代表当前 UI 使用或允许调用，部分支付/取消路径有明确拦截。
 

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+<title id="title">ShopAgentStack 系统架构</title>
+<desc id="desc">从客户、客服和管理员，经编排、证据检索与 Java 授权，到确认后提交及幂等模拟退款。虚线表示可选能力。</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path fill="#58758e" d="M0 0L6 3L0 6Z"/></marker></defs>
+<rect width="1200" height="700" rx="20" fill="#f3f7fa"/>
+<g font-family="Noto Sans CJK SC,Microsoft YaHei,sans-serif">
+<text x="36" y="49" font-size="30" font-weight="800" fill="#133153">ShopAgentStack</text>
+<text x="317" y="48" font-size="24" font-weight="500" fill="#16324a">从商品证据到售后核账</text>
+<text x="942" y="45" font-size="18" font-weight="500" fill="#58758e">虚线框表示按需启用</text>
+<rect x="36" y="78" width="1128" height="72" rx="12" fill="#133153" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="61" y="123" font-size="22" font-weight="700" fill="#fff">客户商城   /   客服工作台   /   管理后台</text>
+<text x="732" y="122" font-size="21" font-weight="500" fill="#bfe2eb">React  ·  TypeScript  ·  HTTP  /  SSE</text>
+<path d="M206 150V192" fill="none" stroke="#58758e" stroke-width="2.6" marker-end="url(#arrow)"/>
+<path d="M993 150V192" fill="none" stroke="#58758e" stroke-width="2.6" marker-end="url(#arrow)"/>
+<rect x="36" y="196" width="340" height="189" rx="12" fill="#fff" stroke="#dce6ee" stroke-width="2" stroke-dasharray="none"/>
+<text x="58" y="235" font-size="22" font-weight="700" fill="#194e9e">01   运行与编排</text>
+<text x="58" y="278" font-size="19" font-weight="500" fill="#16324a">FastAPI  ·  LangGraph</text>
+<text x="58" y="314" font-size="19" font-weight="500" fill="#16324a">上下文预算与偏好授权</text>
+<text x="58" y="350" font-size="19" font-weight="500" fill="#16324a">SQLite 事件回放与确认预览</text>
+<path d="M376 289h51" fill="none" stroke="#58758e" stroke-width="2.6" marker-end="url(#arrow)"/>
+<rect x="430" y="196" width="340" height="189" rx="12" fill="#fff" stroke="#dce6ee" stroke-width="2" stroke-dasharray="none"/>
+<text x="452" y="235" font-size="22" font-weight="700" fill="#00796d">02   证据与工具</text>
+<text x="452" y="278" font-size="19" font-weight="500" fill="#16324a">MCP 业务工具</text>
+<text x="452" y="314" font-size="19" font-weight="500" fill="#16324a">商品回读与预算核验</text>
+<text x="452" y="350" font-size="19" font-weight="500" fill="#16324a">政策检索与原文复核</text>
+<path d="M770 289h51" fill="none" stroke="#58758e" stroke-width="2.6" marker-end="url(#arrow)"/>
+<rect x="824" y="196" width="340" height="189" rx="12" fill="#fff" stroke="#dce6ee" stroke-width="2" stroke-dasharray="none"/>
+<text x="846" y="235" font-size="22" font-weight="700" fill="#8f4b14">03   业务授权与事务</text>
+<text x="846" y="278" font-size="19" font-weight="500" fill="#16324a">Spring Boot  ·  MyBatis</text>
+<text x="846" y="314" font-size="19" font-weight="500" fill="#16324a">身份、归属与审批权限</text>
+<text x="846" y="350" font-size="19" font-weight="500" fill="#16324a">MySQL 价格、库存与订单</text>
+<path d="M206 385V428" fill="none" stroke="#58758e" stroke-width="2.6" marker-end="url(#arrow)"/>
+<path d="M600 385V428" fill="none" stroke="#58758e" stroke-width="2.6" marker-end="url(#arrow)"/>
+<path d="M993 385V428" fill="none" stroke="#58758e" stroke-width="2.6" marker-end="url(#arrow)"/>
+<rect x="36" y="431" width="340" height="127" rx="12" fill="#e8f3f4" stroke="#6d9ca4" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="58" y="465" font-size="21" font-weight="700" fill="#0b6760">只读协作</text>
+<text x="58" y="502" font-size="19" font-weight="500" fill="#16324a">Qwen 规划与选购</text>
+<text x="58" y="536" font-size="19" font-weight="500" fill="#16324a">A2A 仅安排政策查询顺序</text>
+<rect x="430" y="431" width="340" height="127" rx="12" fill="#e8f3f4" stroke="#6d9ca4" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="452" y="465" font-size="21" font-weight="700" fill="#0b6760">检索增强</text>
+<text x="452" y="502" font-size="19" font-weight="500" fill="#16324a">商品和政策分别检索</text>
+<text x="452" y="536" font-size="19" font-weight="500" fill="#16324a">BGE 精排 · 政策可用 Milvus</text>
+<rect x="824" y="431" width="340" height="127" rx="12" fill="#fff3df" stroke="#f1d4ae" stroke-width="2" stroke-dasharray="none"/>
+<text x="846" y="465" font-size="21" font-weight="700" fill="#8f4b14">确认与审批</text>
+<text x="846" y="502" font-size="19" font-weight="500" fill="#16324a">客户确认后提交售后</text>
+<text x="846" y="536" font-size="19" font-weight="500" fill="#16324a">客服审批后事务写入 Outbox</text>
+<path d="M993 558V599" fill="none" stroke="#58758e" stroke-width="2.6" marker-end="url(#arrow)"/>
+<rect x="36" y="602" width="1128" height="68" rx="12" fill="#153750" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="60" y="645" font-size="21" font-weight="700" fill="#ffda98">模拟退款</text>
+<text x="201" y="645" font-size="21" font-weight="500" fill="#fff">Outbox   →   RabbitMQ   →   Admin 幂等消费   →   模拟账本   →   只读核对与人工复核</text>
+</g></svg>

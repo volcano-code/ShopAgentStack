@@ -105,6 +105,26 @@
   color: #666b79;
   font-size: 12px;
 }
+.agent-task-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  margin: 8px 0 12px;
+  background: #f4f3fc;
+  border-radius: 10px;
+  color: #51449a;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.agent-task-progress small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.agent-task-progress span { flex-basis: 100%; font-size: 13px; }
+.agent-task-progress:is([data-status="waiting"], [data-status="review"], [data-status="reconfirm"]) {
+  background: #fff8e8;
+  color: #745415;
+}
+.agent-task-progress[data-status="cancelled"] { background: #f4f5f8; color: #51586b; }
 .assistant-shell .agent-text {
   white-space: normal;
   font-size: 16px;
@@ -686,3 +706,7 @@
     max-width: 92%;
   }
 }
+
+.agent-metrics { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; font-size:12px; font-variant-numeric:tabular-nums; margin-bottom:10px; }
+.agent-metrics b, .agent-metrics code { flex-basis:100%; overflow-wrap:anywhere; }
+.agent-metrics span { padding:3px 0; }

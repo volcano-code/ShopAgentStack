@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${script_hash}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ShopAgentStack M6.2 选品策略对照</title>
+<style>
+:root{--ink:#122d46;--dim:#51667b;--line:#d5e0e7;--blue:#154d8a;--mint:#67e3c0;--paper:#f2f6fa}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.6 "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94%);margin:auto;padding-bottom:70px}
+header,nav,.heading,.strategies,.controls,.scores,.scale{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{border-bottom:1px solid var(--line);padding:18px 0;font-size:14px}
+header b{font:700 17px/1.5 "Avenir Next",system-ui,sans-serif}
+header b:before{content:"";display:inline-block;width:5px;height:16px;margin:0 21px 0 2px;background:var(--blue);box-shadow:7px -4px #00826f,14px 0 var(--blue);transform:skew(-12deg);vertical-align:middle}
+nav{gap:26px}a{color:var(--blue);text-underline-offset:4px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,40px);line-height:1.35}h2{font-size:23px}
+p,small,footer{color:var(--dim)}small,footer{font-size:14px}
+.heading{margin:28px 0 14px;align-items:baseline;flex-wrap:wrap;gap:6px}
+.strategies{justify-content:flex-start;flex-wrap:wrap;gap:6px 30px;margin-bottom:20px}
+.strategies b{display:inline-block;width:24px;color:var(--blue)}
+.hero{background:var(--ink);color:white;padding:24px 30px;border-radius:15px}
+.hero>div:first-child{display:grid;grid-template-columns:235px 1fr;gap:28px;align-items:center}
+.primary h2{font-size:17px}.primary span{display:block;font-size:50px;font-weight:700;line-height:1.3;color:var(--mint)}
+.primary p,.hero>p{color:#cadeef;font-size:14px}
+.comparison{display:grid;grid-template-columns:88px 72px 1fr 155px 104px;gap:14px;text-align:right;align-items:center;min-height:37px}
+.comparison b,.comparison.head span:first-child{text-align:left}
+.head{font-size:13px;min-height:28px;color:#cadeef}
+.head+.comparison{color:var(--mint)}.comparison:not(.head){font-family:"Helvetica Neue",Arial,sans-serif}
+.plot{height:100%;position:relative;color:#9bc6fc;background:linear-gradient(#486079,#486079) center/100% 1px no-repeat}
+.head+.comparison .plot{color:var(--mint)}
+.plot:before,.plot i,.plot span{content:"";position:absolute;top:50%;transform:translateY(-50%)}
+.plot:before{left:50%;height:100%;border-left:1px dashed #c2d3e4}
+.plot i{height:4px;background:currentColor;border-radius:2px}
+.plot span{height:13px;width:13px;margin-left:-6.5px;border:2px solid var(--ink);border-radius:50%;background:currentColor}
+.hero>p{border-top:1px solid #3b556d;margin-top:14px;padding-top:12px}
+.gate{padding:16px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer}summary:hover{color:var(--blue)}
+.gate b{font-size:17px;margin-right:16px}.gate span{color:var(--dim)}
+ul,.rounds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px}
+ul{list-style:none;padding:14px;background:var(--paper)}
+#position,#cost,#cases{margin-top:32px;scroll-margin-top:14px}
+.tables{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:right;table-layout:fixed}
+caption{text-align:left;font-size:17px;font-weight:700;padding:12px 0 8px}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;overflow-wrap:anywhere}
+th:first-child{width:32%;text-align:left}thead th{background:var(--paper)}
+tbody th{font-weight:400}tr>:nth-child(3){color:var(--blue);font-weight:700}
+#position p,#cost p,#cases>p{margin:10px 0;color:var(--dim);font-size:14px}
+#cost summary{color:var(--blue);font-weight:600}
+.controls{flex-wrap:wrap;gap:8px;margin:16px 0;padding:12px;background:var(--paper)}
+input,select,button{min-width:0;color:var(--ink);background:white;border:1px solid #a8bac8;border-radius:6px;font:inherit;padding:7px 10px}
+input[type=search]{flex:1 1 180px}select,button,input[type=checkbox]{cursor:pointer}
+label{white-space:nowrap;padding:0 6px}output{min-width:78px;text-align:center}
+:focus-visible{outline:3px solid #0b78c5;outline-offset:3px}
+#list details{border-top:1px solid var(--line);overflow-wrap:anywhere}
+#list summary{display:grid;grid-template-columns:70px 1fr 192px 50px 22px;align-items:center;gap:14px;padding:15px 4px}
+#list summary:after{content:"＋";font-size:18px}#list [open] summary:after{content:"−"}
+#list summary::-webkit-details-marker{display:none}
+#list summary b{font-weight:500}.scores{font-size:14px}
+[data-status=win] strong{color:#007054}[data-status=loss] strong,[data-all-failed="1"] strong{color:#ab3719}
+article{background:var(--paper);padding:12px 18px 16px;margin-bottom:16px;font-size:14px}
+.rounds{border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
+ol{margin:5px 0 0;padding-left:24px}footer{padding-top:14px;border-top:1px solid var(--line)}
+@media(max-width:1000px){
+ .hero>div:first-child{grid-template-columns:1fr;gap:6px}
+ .primary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}.primary span{font-size:36px}
+ .tables{grid-template-columns:1fr;gap:10px}ul{grid-template-columns:repeat(2,1fr)}
+ .rounds{grid-template-columns:1fr}
+}
+@media(max-width:740px){
+ header{flex-wrap:wrap;gap:6px;padding:12px 0}header b{font-size:15px}nav{gap:12px}
+ .heading{margin-top:18px}.strategies{display:grid;gap:4px;font-size:14px}
+ .hero{padding:15px 12px}.primary{display:block}.primary h2{font-size:16px}
+ .comparison{grid-template-columns:1.2fr 1fr 2.1fr 1.3fr;font-size:clamp(11px,3.45vw,14px);gap:4px;min-height:0;padding-top:10px}
+ .comparison.head{font-size:12px;color:#cadeef}
+ .plot{grid-row:2;grid-column:1/-1;height:18px;margin:0 6px}.scale{display:none}
+ .hero>p,.primary p{font-size:13px}.gate span{display:block;margin-top:5px}
+ ul{grid-template-columns:1fr}th,td{padding:7px 3px}table{font-size:13px}
+ .controls{padding:8px}.controls>*{font-size:14px}.controls select{flex:1}
+ input[type=search]{flex-basis:100%}
+ #list summary{grid-template-columns:1fr auto auto;gap:5px 12px;padding:12px 2px}
+ #list summary b{grid-row:2;grid-column:1/-1}.scores{grid-row:3;grid-column:1/-1;justify-content:flex-start}
+ article{padding:10px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <b>ShopAgentStack　/　M6.2</b>
+  <nav><a href="#summary">配对结果</a><a href="#cost">风险与成本</a><a href="#cases">逐题复核</a></nav>
+</header>
+<div class="heading" id="summary">
+  <h1>生成模型选品对照</h1>
+  <p>开发集 $tasks 题，每组每题 $repeats 次，$eligible 题符合模型调用条件</p>
+</div>
+<div class="strategies">
+  <span><b>A</b>检索后按规则选择</span>
+  <span><b>B</b>仅在歧义时调用本机 Qwen</span>
+  <span><b>C</b>对全部符合条件的题调用本机 Qwen</span>
+</div>
+<section class="hero">
+  <div>
+    <div class="primary">
+      <h2>B 相对 A 的完整通过率差</h2>
+      <span>$delta</span><p>个百分点，按题配对</p>
+    </div>
+    <div>
+      <div class="comparison head">
+        <span>对照</span><span>净增</span>
+        <div class="scale"><span>−$extent</span><span>0</span><span>+$extent</span></div>
+        <span>95% 区间</span><span>胜 / 负 / 平</span>
+      </div>
+      $chart
+    </div>
+  </div>
+  <p>按每题各轮的通过率比较胜负。点和线分别表示差值和 95% 区间，单位为百分点。按题配对重抽样 $samples 次，种子 $seed。$ambiguous。$opportunity</p>
+</section>
+<details class="gate">
+  <summary><b>$decision</b><span>$reason</span></summary>
+  <ul>$checks</ul>
+  <p>B 相对 A 新增硬约束误展示 $new_hard 次。各项按未舍入的数值判定。</p>
+</details>
+<p style="margin-top:12px">M6.4 独立留出集待签收。开发集仅用于诊断，无法据此确认泛化收益或决定策略晋级。</p>
+<section id="cost">
+  <h2>风险与资源成本</h2>
+  <div class="tables">$tables</div>
+  <p>计数按运行次数统计。每次成功消耗为全组资源总量除以完整通过次数，计入失败和超时。用量缺失时只列已报告的小计。模型提案不合规被拦截也计入执行失败。耗时包含共用检索、各组决策与快照回读。P95 仅反映本机实验，资源量不代表账单。</p>
+  <details><summary>查看每次成功消耗</summary>$averages</details>
+</section>
+$position
+<section id="cases">
+  <h2>逐题复核</h2>
+  <p>每组显示通过次数与运行次数。展开题目查看预期、每轮结果和调用量。筛选只影响下方明细。</p>
+  <div class="controls" id="controls">
+    <input id="search" type="search" aria-label="搜索题目及结果" placeholder="搜索题号、问题、预期或结果">
+    <select id="group" aria-label="题型"><option value="">全部题型</option>$groups</select>
+    <select id="filter" aria-label="结果">
+      <option value="all">全部结果</option><option value="win">B 胜 A</option>
+      <option value="loss">B 负于 A</option><option value="tie">B 与 A 平局</option>
+      <option value="fail">至少一轮未通过</option><option value="all-failed">三组每轮均未通过</option>
+    </select>
+    <label><input id="ambiguous" type="checkbox"> 仅歧义题</label>
+    <button type="button" id="reset">重置</button>
+    <output id="count" aria-live="polite">$tasks / $tasks 题</output>
+  </div>
+  <noscript>启用 JavaScript 可筛选题目。</noscript>
+  <div id="list">$cases</div>
+  <p id="empty" hidden>没有匹配的题目。请更换关键词或重置筛选。</p>
+</section>
+<footer>ShopAgentStack M6.2　合成开发题，固定候选与回读快照。重复运行不增加配对题数。</footer>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const cases = Array.from(document.querySelectorAll('#list details'));
+function filterCases() {
+  const group = byId('group').value;
+  const status = byId('filter').value;
+  const query = byId('search').value.trim().toLowerCase();
+  const ambiguous = byId('ambiguous').checked;
+  let count = 0;
+  for (const item of cases) {
+    const data = item.dataset;
+    const matches = status === 'all' || status === data.status ||
+      (status === 'fail' && data.fail === '1') || (status === 'all-failed' && data.allFailed === '1');
+    item.hidden = !matches || (group && data.group !== group) || (ambiguous && data.ambiguous !== '1') ||
+      !item.textContent.toLowerCase().includes(query);
+    if (!item.hidden) count++;
+  }
+  byId('count').textContent = count + ' / ' + cases.length + ' 题';
+  byId('empty').hidden = count > 0;
+}
+byId('controls').addEventListener('input', filterCases);
+byId('reset').addEventListener('click', () => {
+  byId('search').value = byId('group').value = '';
+  byId('filter').value = 'all';
+  byId('ambiguous').checked = false;
+  filterCases();
+});
+filterCases();
+</script>
+</body>
+</html>

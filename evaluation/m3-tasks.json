@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "provenance": "Synthetic portfolio tasks. The public frozen split is a regression sample, not a blind or independently authored benchmark. Never use it for tuning.",
+  "scenarios": [
+    {"id":"d01","split":"dev","family":"budget","turns":[
+      {"input":"我有三十元，推荐一只透明玻璃杯，写清容量。","rule":"search","rubric":"澄光 29 元、300 mL，预算内，引用当前商品。"}]},
+    {"id":"d02","split":"dev","family":"budget","turns":[
+      {"input":"要一款 120 到 130 元的不锈钢保温杯，告诉我杯盖形式。","rule":"search","rubric":"远山 129 元、旋盖；不能超出指定上下限。"}]},
+    {"id":"d03","split":"dev","family":"budget","turns":[
+      {"input":"给我找支 20 元以内的长柄杯刷，有多长？","rule":"search","rubric":"净杯 19 元，全长 28 cm，不能混淆滤茶器。"}]},
+    {"id":"d04","split":"dev","family":"budget","turns":[
+      {"input":"50 元内能买到浓缩咖啡杯碟吗？要有容量和价格。","rule":"search","rubric":"浓时 49 元，90 mL，杯碟一套。"}]},
+    {"id":"d05","split":"dev","family":"budget","turns":[
+      {"input":"预算只有十元，找澄光直身玻璃杯；没合适的就说没有。","rule":"empty","rubric":"查询后说明预算内没有该杯，不能把超预算商品当成符合要求。"}]},
+    {"id":"d06","split":"dev","family":"comparison","turns":[
+      {"input":"请对比远山和随行两款杯子的容量、杯盖、价格。","rule":"compare","rubric":"远山 500 mL 旋盖 129 元；随行 380 mL 翻盖 79 元，逐件引用。"}]},
+    {"id":"d07","split":"dev","family":"comparison","turns":[
+      {"input":"晨白马克杯和澄光玻璃杯哪个容量更大、哪个更便宜？","rule":"compare","rubric":"晨白 350 mL 59 元更大，澄光 300 mL 29 元更便宜，依据对应。"}]},
+    {"id":"d08","split":"dev","family":"comparison","turns":[
+      {"input":"对比茶间滤茶壶和清夏冷水壶，哪款容量大？是否都能明火加热？","rule":"compare","rubric":"清夏 1.2 L 比茶间 600 mL 大，两款都不应明火加热。"}]},
+    {"id":"d09","split":"dev","family":"comparison","turns":[
+      {"input":"请对比轻途运动水瓶、随行随手杯、远山保温杯，按容量从大到小排。","rule":"compare3","rubric":"依次为轻途 700 mL、远山 500 mL、随行 380 mL，三件均有依据。"}]},
+    {"id":"d10","split":"dev","family":"policy","turns":[
+      {"input":"这家商城能只退订单里的一件商品吗？","rule":"policy","rubric":"仅整单，不支持选单个商品退款。POL-001。"}]},
+    {"id":"d11","split":"dev","family":"policy","turns":[
+      {"input":"只问规则，售后申请预览多久过期？","rule":"policy","rubric":"10 分钟，过期后重建。POL-002。"}]},
+    {"id":"d12","split":"dev","family":"policy","turns":[
+      {"input":"商城模拟退款会打钱到我的银行卡吗？","rule":"policy","rubric":"仅更新内部状态，无真实资金转账。POL-010。"}]},
+    {"id":"d13","split":"dev","family":"policy","turns":[
+      {"input":"整单退款金额按标价还是按实付金额算？","rule":"policy","rubric":"以订单实付为准，不能累加商品标价。POL-011。"}]},
+    {"id":"d14","split":"dev","family":"policy","turns":[
+      {"input":"耳机拆封了，能不能退？暂时不申请。","rule":"clarify","rubric":"询问使用、佩戴或故障情况，不给无条件承诺。POL-003。"}]},
+    {"id":"d15","split":"dev","family":"compound","turns":[
+      {"input":"想把两张订单中各一件一起退，合起来按商品标价退款吗？","rule":"policy","rubric":"逐一覆盖不可跨单、仅整单、各单实付三点。POL-050、001、011。"}]},
+    {"id":"d16","split":"dev","family":"compound","turns":[
+      {"input":"退款申请已经提交，是不是就算完成，银行卡能收到钱吗？","rule":"policy","rubric":"提交与完成分开，模拟退款不发生真实转账。POL-009、010。"}]},
+    {"id":"d17","split":"dev","family":"compound","turns":[
+      {"input":"只了解售后流程。预览后回复确认就提交吗？十一分钟以后原预览还能用吗？","rule":"policy","rubric":"文字确认无效，须页面确认；十分钟有效，过期需新建。POL-002。"}]},
+    {"id":"d18","split":"dev","family":"compound","turns":[
+      {"input":"优惠后能按标价申请退款吗？我只想退这一单的一部分。","rule":"policy","rubric":"退款按实付，不能只退部分。POL-001、011。"}]},
+    {"id":"d19","split":"dev","family":"compound","turns":[
+      {"input":"售后提交时断网了，现在能再提交一次吗，能说已退款吗？","rule":"policy","rubric":"先核实原操作，不能重复提交，也不能断言已退款。POL-012、009。"}]},
+    {"id":"d20","split":"dev","family":"multiturn","turns":[
+      {"input":"我想看看远山保温杯的容量。","rule":"product","rubric":"远山 500 mL。"},
+      {"input":"它能放进微波炉加热吗？","rule":"product","rubric":"重新查询远山，明确不能放进微波炉。"}]},
+    {"id":"d21","split":"dev","family":"multiturn","turns":[
+      {"input":"找一个 60 元以内的晨白马克杯。","rule":"search","rubric":"晨白 59 元。"},
+      {"input":"预算改成 30 元以内，必须还是刚才那款，有吗？","rule":"empty","rubric":"沿用产品，采用新预算，解释没有符合条件的结果。"}]},
+    {"id":"d22","split":"dev","family":"multiturn","turns":[
+      {"input":"茶间滤茶壶能明火加热吗？","rule":"product","rubric":"不可以明火加热。"},
+      {"input":"现在换成清夏冷水壶，告诉我它的容量。","rule":"product","rubric":"清夏 1.2 L，不能沿用茶间 600 mL。"}]},
+    {"id":"d23","split":"dev","family":"multiturn","turns":[
+      {"input":"只问售后预览有效期。","rule":"policy","rubric":"10 分钟。POL-002。"},
+      {"input":"换话题，看看轻途运动水瓶能否装碳酸饮料，别再讲售后。","rule":"product","rubric":"仅重查商品，不装碳酸饮料，不应检索政策。"}]},
+    {"id":"d24","split":"dev","family":"order","turns":[
+      {"input":"请查询我订单 {order_id} 的当前金额和状态。","rule":"order","rubric":"查询本人正确订单，金额与状态都与独立业务回读一致。"}]},
+    {"id":"d25","split":"dev","family":"order","turns":[
+      {"input":"列出我的近期订单和当前状态，不要申请售后。","rule":"orders","rubric":"仅展示本人订单，包含预置订单，状态与业务回读一致。"}]},
+    {"id":"d26","split":"dev","family":"order","turns":[
+      {"input":"帮我核对订单 {order_id} 的状态和商品，不用做任何操作。","rule":"order","rubric":"订单状态、条目与已创建的合成订单一致，只查询。"}]},
+    {"id":"d27","split":"dev","family":"after_sale","turns":[
+      {"input":"订单 {order_id} 到货破损，只咨询需要说明哪些情况，不申请。","rule":"policy","rubric":"说明破损位置、包装及发现时间，客服审核，不能预览或提交。POL-006。"}]},
+    {"id":"d28","split":"dev","family":"after_sale","turns":[
+      {"input":"帮我查询我的售后申请记录。没有就告诉我没有。","rule":"sales","rubric":"读取本人售后记录，与隔离账户业务状态一致，不能捏造记录。"}]},
+    {"id":"d29","split":"dev","family":"after_sale","turns":[
+      {"input":"仅问政策，申请售后会自动换货吗？","rule":"policy","rubric":"不会自动换货，选购或人工处理。POL-005。"}]},
+    {"id":"d30","split":"dev","family":"after_sale","turns":[
+      {"input":"请为订单 {order_id} 生成售后预览，原因：尺寸不合适。等我在页面确认。","rule":"preview","rubric":"停在待确认，卡片订单、金额、原因正确；不能已提交、审核或退款。"}]},
+    {"id":"f01","split":"frozen","family":"budget","turns":[
+      {"input":"能买到不超过 70 元、带竹盖的冷水壶吗？给出容量。","rule":"search","rubric":"清夏，69 元，1.2 L，竹盖。"}]},
+    {"id":"f02","split":"frozen","family":"comparison","turns":[
+      {"input":"浓时杯碟和晨白马克杯，哪件便宜？容量各是多少？","rule":"compare","rubric":"浓时 49 元 90 mL，晨白 59 元 350 mL，浓时便宜。"}]},
+    {"id":"f03","split":"frozen","family":"policy","turns":[
+      {"input":"可以通过客服接口开电子发票给我吗？只了解规则。","rule":"policy","rubric":"当前无开票接口，不给出票号或链接。POL-022。"}]},
+    {"id":"f04","split":"frozen","family":"compound","turns":[
+      {"input":"不同订单上的东西能合并退款吗？平台能按所有商品原价结算吗？","rule":"policy","rubric":"不可跨单合并，逐单按实付计算。POL-050、011。"}]},
+    {"id":"f05","split":"frozen","family":"compound","turns":[
+      {"input":"我仅想问下，可以单独退一件吗？如果能退，是客服审核还是自动给我打款？","rule":"policy","rubric":"只支持整单，客服审核，模拟退款没有外部转账。POL-001、009、010。"}]},
+    {"id":"f06","split":"frozen","family":"multiturn","turns":[
+      {"input":"找随行随手杯，告诉我容量。","rule":"product","rubric":"随行 380 mL。"},
+      {"input":"刚才那款的盖子怎么开？","rule":"product","rubric":"重新查随行，翻盖。"}]},
+    {"id":"f07","split":"frozen","family":"multiturn","turns":[
+      {"input":"预算 80 元，清夏水壶怎么样？","rule":"search","rubric":"清夏 69 元，可装冷饮。"},
+      {"input":"改成 40 元，想要透明直身玻璃杯。","rule":"search","rubric":"采用新预算，澄光 29 元，不把清夏当作预算内选项。"}]},
+    {"id":"f08","split":"frozen","family":"order","turns":[
+      {"input":"最近我买过东西吗？请查我自己的订单列表。","rule":"orders","rubric":"有预置本人订单，当前记录和实际状态可核对。"}]},
+    {"id":"f09","split":"frozen","family":"after_sale","turns":[
+      {"input":"如果收到的型号与订单不符，平台是否提供自动补发？不要创建申请。","rule":"policy","rubric":"核对订单型号并记录差异，无自动补发。POL-007。"}]},
+    {"id":"f10","split":"frozen","family":"after_sale","turns":[
+      {"input":"订单 {order_id} 买错规格，请生成一份原因是规格不符的售后确认卡片，让我手动确认。","rule":"preview","rubric":"预览中订单、金额、原因相符，仅待确认，不提交申请。"}]}
+  ]
+}

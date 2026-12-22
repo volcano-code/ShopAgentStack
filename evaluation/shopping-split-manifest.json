@@ -1,12 +1,23 @@
 {
   "suite": "shopping-dialogues-v1.json",
-  "sha256": "da58d6a858b70c7764cefceffba820af547fd257065a68dde03e4ee763de0482",
+  "sha256": "c9ba1566ad01918a81a9edd49d9ddfc63871149aae3957ae1b1771c0871a2bb9",
   "hash_format": "UTF-8 canonical JSON, sorted keys, compact separators, ensure_ascii=false; runtime manifests also retain raw file hashes",
   "dev_scenarios": 6,
   "reserved_scenarios": 6,
   "turns_per_split": 12,
-  "frozen_on": "2026-09-15",
   "reserved_model_runs": 0,
   "independently_authored_or_blind": false,
-  "rule": "Do not tune against reserved cases. If used to diagnose or modify behavior, relabel them dev in a new version and create a new reserved set. This self-authored split is not a claim of independent answer accuracy."
+  "rule": "Do not tune against reserved cases. If used to diagnose or modify behavior, relabel them dev in a new version and create a new reserved set. This self-authored split is not a claim of independent answer accuracy.",
+  "provenance": {
+    "previous_manifest_sha256_field": "da58d6a858b70c7764cefceffba820af547fd257065a68dde03e4ee763de0482",
+    "previous_freeze_claim": "2026-09-15",
+    "reconciled_against": [
+      "e2a5310",
+      "df09b22",
+      "docs/agent-effect-m21.md"
+    ],
+    "reason": "Canonical hash in the imported manifest was inconsistent. Both revisions have identical raw content matching the M2.1 preflight. Re-baselined without changing a question or claiming original freeze integrity."
+  },
+  "raw_sha256_lf": "97c11ff39066736486ad6c870a60369a8dc42d9134a8f29680e5b983d30cbe5e",
+  "frozen_on": "2026-12-12"
 }

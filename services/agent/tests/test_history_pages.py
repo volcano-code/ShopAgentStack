@@ -152,8 +152,8 @@ def test_page_avoids_decoding_unselected_events_and_n_plus_one(tmp_path, monkeyp
 
 
 def test_legacy_api_model_context_and_confirm_state_are_unchanged(tmp_path):
-    store, sid = seed(tmp_path, 25)
-    rid = str(UUID(int=1)); store.state(rid, "WAITING_CONFIRMATION")
+    store, sid = seed(tmp_path, 25, {0: "WAITING_CONFIRMATION"})
+    rid = str(UUID(int=1))
     store.emit(rid, "preview", {"id": "synthetic-operation", "confirmationToken": "synthetic-only"})
     before = store.history(sid, 1, "not-this-run")
     page = store.session_page(sid, 1, lane="attention")
