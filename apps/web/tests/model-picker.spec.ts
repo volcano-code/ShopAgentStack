@@ -105,3 +105,20 @@ test("friendly model choices submit exact IDs and preserve saved unlisted models
     ),
   ).toBe(true);
 });
+
+test("a response for another provider cannot expose a stale configuration form", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("shop_agent_stack_portal", "Bearer synthetic-test-session"));
+  await page.route("**/api/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    const json = path.endsWith("/sso/info") ? { code: 200, data: { id: 1, username: "测试" } }
+      : path.endsWith("/settings") ? { nickname: "", compact: false, default_provider: "", providers: [] }
+      : { provider: "deepseek", model: "", base_url: "https://example.invalid", has_key: false, key_mask: "" };
+    await route.fulfill({ json });
+  });
+  await page.goto("/app/settings?tab=models");
+  await expect(page.getByLabel("API 基础地址")).toHaveValue("https://example.invalid");
+  await page.getByRole("button", { name: "自定义", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("模型配置与当前服务不匹配");
+  await expect(page.getByLabel("API Key", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "保存模型配置" })).toHaveCount(0);
+});

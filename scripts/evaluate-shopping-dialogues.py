@@ -21,6 +21,9 @@ from shop_agent_stack.shopping_eval import load_suite,score,summarize
 async def main(args):
     path=ROOT/"evaluation/shopping-dialogues-v1.json"
     suite,digest=load_suite(path)
+    manifest = json.loads(path.with_name("shopping-split-manifest.json").read_text(encoding="utf-8"))
+    if digest != manifest["sha256"]:
+        raise ValueError("Shopping data changed since the recorded freeze")
     cases=[c for c in suite["scenarios"] if c["split"]==args.split]
     if args.cases:
         selected=set(args.cases.split(","))

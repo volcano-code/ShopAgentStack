@@ -6,6 +6,7 @@ import pytest
 def checkout(tmp_path: Path):
     root = tmp_path / "checkout"
     files = {
+        "catalog/products.tsv": "test-only",
         "services/commerce/mall-portal/target/mall-portal-1.0-SNAPSHOT.jar": "jar-placeholder-portal",
         "services/commerce/mall-admin/target/mall-admin-1.0-SNAPSHOT.jar": "jar-placeholder-admin",
         "apps/web/dist/index.html": "<html>synthetic unit input, not a built application</html>",

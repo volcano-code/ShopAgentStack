@@ -1,0 +1,168 @@
+{
+  "schema": "m41-memory/v1",
+  "cases": [
+    {
+      "id": "recall-1", "title": "水杯只作场景，明确记住偏好与避开材质",
+      "steps": [
+        {"propose": "我买水杯通常喜欢不锈钢，尽量不选塑料。请帮我记住。", "candidate": {"material": "不锈钢", "avoid_material": "塑料"}},
+        {"save": {"material": "不锈钢", "avoid_material": "塑料"}}
+      ],
+      "check": {"message": "给我推荐一款水杯", "stored": {"material": "不锈钢", "avoid_material": "塑料"}, "values": {"material": "不锈钢", "avoid_material": "塑料"}}
+    },
+    {
+      "id": "recall-2", "title": "选择长期风格，与上次会话的预算分开",
+      "steps": [{"save": {"style": "简约"}, "days": 30}],
+      "check": {"stored": {"style": "简约"}, "values": {"style": "简约"}}
+    },
+    {
+      "id": "recall-3", "title": "用户确认常买的品类",
+      "steps": [{"propose": "请记住，我常买耳机。", "candidate": {"category": "耳机"}}, {"save": {"category": "耳机"}, "days": 180}],
+      "check": {"stored": {"category": "耳机"}, "values": {"category": "耳机"}}
+    },
+    {
+      "id": "recall-4", "title": "仅保存避开项，不推断喜欢什么",
+      "steps": [{"save": {"avoid_material": "玻璃"}}],
+      "check": {"message": "给我推荐一款水杯", "stored": {"avoid_material": "玻璃"}, "values": {"avoid_material": "玻璃"}}
+    },
+    {
+      "id": "recall-5", "title": "四项并存，查询订单时不注入，回到选购恢复",
+      "steps": [
+        {"save": {"category": "水杯", "style": "可爱", "material": "陶瓷", "avoid_material": "塑料"}},
+        {"check": {"message": "帮我查一下我的订单", "irrelevant": true, "stored": {"category": "水杯", "style": "可爱", "material": "陶瓷", "avoid_material": "塑料"}, "values": {}}}
+      ],
+      "check": {"stored": {"category": "水杯", "style": "可爱", "material": "陶瓷", "avoid_material": "塑料"}, "values": {"category": "水杯", "style": "可爱", "material": "陶瓷", "avoid_material": "塑料"}}
+    },
+    {
+      "id": "correct-1", "title": "换材质，保留原风格",
+      "steps": [{"save": {"material": "不锈钢", "style": "运动"}}, {"save": {"material": "玻璃"}}],
+      "check": {"stored": {"material": "玻璃", "style": "运动"}, "values": {"material": "玻璃", "style": "运动"}}
+    },
+    {
+      "id": "correct-2", "title": "更正避开项，旧避开项退出",
+      "steps": [{"save": {"avoid_material": "塑料"}}, {"save": {"avoid_material": "硅胶"}}],
+      "check": {"stored": {"avoid_material": "硅胶"}, "values": {"avoid_material": "硅胶"}}
+    },
+    {
+      "id": "correct-3", "title": "更正常买品类，替换成功后跨会话可见",
+      "steps": [{"save": {"category": "背包"}}, {"save": {"category": "键盘"}}],
+      "check": {"stored": {"category": "键盘"}, "values": {"category": "键盘"}}
+    },
+    {
+      "id": "correct-4", "title": "更正风格重算有效期，原到期日不能清除新值",
+      "steps": [{"save": {"style": "运动"}, "days": 30}, {"advance": 86400}, {"save": {"style": "复古"}, "days": 90}, {"advance": 2505600}],
+      "check": {"stored": {"style": "复古"}, "values": {"style": "复古"}}
+    },
+    {
+      "id": "correct-5", "title": "原本避开玻璃，先解除再改为偏好",
+      "steps": [{"save": {"avoid_material": "玻璃"}}, {"save": {"material": "玻璃"}, "error": 400}, {"delete": "avoid_material"}, {"save": {"material": "玻璃"}}],
+      "check": {"stored": {"material": "玻璃"}, "values": {"material": "玻璃"}}
+    },
+    {
+      "id": "override-1", "title": "本轮材质同时抑制长期偏好和避开项",
+      "steps": [{"save": {"material": "陶瓷", "avoid_material": "玻璃", "style": "简约"}}],
+      "check": {"message": "这次给我推荐一款玻璃水杯", "stored": {"material": "陶瓷", "avoid_material": "玻璃", "style": "简约"}, "values": {"style": "简约"}, "overridden": ["material", "avoid_material"]}
+    },
+    {
+      "id": "override-2", "title": "本轮风格优先，长期值保持不变",
+      "steps": [{"save": {"style": "复古"}}],
+      "check": {"message": "这次给我推荐几款简约风格的商品", "stored": {"style": "复古"}, "values": {}, "overridden": ["style"]}
+    },
+    {
+      "id": "override-3", "title": "指定品类不带入常买品类",
+      "steps": [{"save": {"category": "台灯", "style": "可爱"}}],
+      "check": {"message": "给我推荐一款水杯", "stored": {"category": "台灯", "style": "可爱"}, "values": {"style": "可爱"}, "overridden": ["category"]}
+    },
+    {
+      "id": "override-4", "title": "新会话前一轮的材质要求优先",
+      "steps": [{"save": {"material": "木质", "avoid_material": "塑料"}}],
+      "check": {"facts": {"requirements": "这次只要塑料"}, "stored": {"material": "木质", "avoid_material": "塑料"}, "values": {}, "overridden": ["material", "avoid_material"]}
+    },
+    {
+      "id": "override-5", "title": "会话品类和本轮风格共同覆盖，预算不进入长期偏好",
+      "steps": [{"save": {"category": "耳机", "style": "运动", "avoid_material": "塑料"}}],
+      "check": {"facts": {"category": "背包", "budget": "预算三百元"}, "message": "这次给我推荐几款复古风格的商品", "stored": {"category": "耳机", "style": "运动", "avoid_material": "塑料"}, "values": {"avoid_material": "塑料"}, "overridden": ["category", "style"]}
+    },
+    {
+      "id": "expiry-1", "title": "单项删除保留另一项",
+      "steps": [{"save": {"style": "运动", "category": "背包"}}, {"delete": "style"}],
+      "check": {"stored": {"category": "背包"}, "values": {"category": "背包"}}
+    },
+    {
+      "id": "expiry-2", "title": "整组清空后重开仍为空",
+      "steps": [{"save": {"material": "硅胶", "category": "水杯"}}, {"clear": true}],
+      "check": {"stored": {}, "values": {}}
+    },
+    {
+      "id": "expiry-3", "title": "三十天到期前一秒有效，边界秒立即失效",
+      "steps": [{"save": {"style": "简约"}, "days": 30}, {"advance": 2591999}, {"check": {"stored": {"style": "简约"}, "values": {"style": "简约"}}}, {"advance": 1}],
+      "check": {"stored": {}, "values": {}}
+    },
+    {
+      "id": "expiry-4", "title": "九十天后只剩一百八十天项",
+      "steps": [{"save": {"category": "耳机"}, "days": 90}, {"save": {"style": "复古"}, "days": 180}, {"advance": 7776000}],
+      "check": {"stored": {"style": "复古"}, "values": {"style": "复古"}}
+    },
+    {
+      "id": "expiry-5", "title": "关闭期间照常过期，反复切换也不能恢复",
+      "steps": [{"save": {"material": "陶瓷"}, "days": 180}, {"enabled": false}, {"advance": 15552001}, {"enabled": true}, {"enabled": "arm"}],
+      "check": {"stored": {}, "values": {}}
+    },
+    {
+      "id": "isolation-1", "title": "另一账户新会话为空且不能读取原会话",
+      "steps": [{"save": {"category": "键盘"}}, {"deny_session": true, "member": "B"}],
+      "check": {"member": "B", "stored": {}, "values": {}}
+    },
+    {
+      "id": "isolation-2", "title": "同键独立保存，两个账户分别召回",
+      "steps": [{"save": {"style": "简约"}}, {"member": "B", "save": {"style": "复古"}}, {"check": {"stored": {"style": "简约"}, "values": {"style": "简约"}}}],
+      "check": {"member": "B", "stored": {"style": "复古"}, "values": {"style": "复古"}}
+    },
+    {
+      "id": "isolation-3", "title": "另一账户清空不影响本人",
+      "steps": [{"save": {"material": "玻璃"}}, {"member": "B", "save": {"material": "木质"}}, {"member": "B", "clear": true}, {"check": {"member": "B", "stored": {}, "values": {}}}],
+      "check": {"stored": {"material": "玻璃"}, "values": {"material": "玻璃"}}
+    },
+    {
+      "id": "isolation-4", "title": "两账户开关独立",
+      "steps": [{"save": {"style": "运动"}}, {"member": "B", "save": {"style": "可爱"}}, {"member": "B", "enabled": "opposite"}],
+      "check": {"stored": {"style": "运动"}, "values": {"style": "运动"}}
+    },
+    {
+      "id": "isolation-5", "title": "另一账户偏好到期不影响本人的有效期",
+      "steps": [{"save": {"category": "水杯"}, "days": 90}, {"member": "B", "save": {"category": "台灯"}, "days": 30}, {"advance": 2592000}, {"check": {"member": "B", "stored": {}, "values": {}}}],
+      "check": {"stored": {"category": "水杯"}, "values": {"category": "水杯"}}
+    },
+    {
+      "id": "recovery-1", "title": "并发同版本保存只准一个胜者，刷新后重新更正",
+      "steps": [{"race": [{"style": "可爱", "category": "耳机"}, {"style": "复古", "category": "水杯"}]}, {"save": {"style": "简约", "category": "台灯"}}],
+      "check": {"stored": {"style": "简约", "category": "台灯"}, "values": {"style": "简约", "category": "台灯"}}
+    },
+    {
+      "id": "recovery-2", "title": "过期使旧编辑表单失效，重新读取后才能保存",
+      "steps": [{"save": {"style": "简约"}, "days": 30}, {"remember_revision": true}, {"advance": 2592000}, {"save": {"style": "运动"}, "stale": true, "error": 409}, {"save": {"style": "复古"}}],
+      "check": {"stored": {"style": "复古"}, "values": {"style": "复古"}}
+    },
+    {
+      "id": "recovery-3", "title": "确认缺失、价格、预算及敏感字段全部拒绝，原资料不变",
+      "steps": [
+        {"save": {"style": "运动"}},
+        {"save": {"style": "简约"}, "confirmed": false, "error": 400},
+        {"propose": "记住我的预算是两百元，单价九十元，电话是测试号码。", "candidate": {}},
+        {"save": {"price": "九十元", "style": "简约"}, "error": 400},
+        {"save": {"budget": "两百元"}, "error": 400},
+        {"save": {"phone": "测试号码"}, "error": 400}
+      ],
+      "check": {"stored": {"style": "运动"}, "values": {"style": "运动"}}
+    },
+    {
+      "id": "recovery-4", "title": "模拟写入故障，检查回滚后再次提交",
+      "steps": [{"save": {"style": "复古"}}, {"abort_save": {"category": "耳机", "style": "简约"}}, {"check": {"stored": {"style": "复古"}, "values": {"style": "复古"}}}, {"save": {"category": "背包"}}],
+      "check": {"stored": {"style": "复古", "category": "背包"}, "values": {"style": "复古", "category": "背包"}}
+    },
+    {
+      "id": "recovery-5", "title": "清空后拒绝旧页面保存，避免删除数据复活",
+      "steps": [{"save": {"style": "可爱", "material": "塑料"}}, {"remember_revision": true}, {"clear": true}, {"save": {"style": "复古"}, "stale": true, "error": 409}],
+      "check": {"stored": {}, "values": {}}
+    }
+  ]
+}

@@ -17,6 +17,8 @@ Get-Content -Raw -Encoding utf8 "$root/deploy/mysql/migrations/005-p3-policies.s
 if($LASTEXITCODE -ne 0){throw 'P3 policy migration failed'}
 Get-Content -Raw -Encoding utf8 "$root/deploy/mysql/migrations/006-p3c-index-outbox.sql" | docker compose --env-file "$root/.env" -f "$root/deploy/compose.p0.yml" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -ushop_agent_stack -Dshop_agent_stack'
 if($LASTEXITCODE -ne 0){throw 'P3c index migration failed'}
+Get-Content -Raw -Encoding utf8 "$root/deploy/mysql/migrations/013-operation-policy.sql" | docker compose --env-file "$root/.env" -f "$root/deploy/compose.p0.yml" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --default-character-set=utf8mb4 -ushop_agent_stack -Dshop_agent_stack'
+if($LASTEXITCODE -ne 0){throw 'Operation policy migration failed'}
 docker compose -f "$root/deploy/compose.retrieval.yml" up -d --wait milvus
 if($LASTEXITCODE -ne 0){throw 'Milvus startup failed'}
 $compose=@('compose','--env-file',"$root/.env",'-f',"$root/deploy/compose.p0.yml",'-f',"$root/deploy/compose.p1.yml",'-f',"$root/deploy/compose.p2.yml",'-f',"$root/deploy/compose.p3c.yml")

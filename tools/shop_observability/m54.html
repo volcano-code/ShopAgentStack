@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>ShopAgentStack · M5.4 本地压测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#172f45;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#122d44;color:#fff;padding:16px 0}header small{color:#d0e7ff}header b:before{display:inline-block;content:'';background:#58ddba;width:10px;height:10px;border-radius:50%;margin-right:9px}
+main,.wrap{width:min(1130px,93%);margin:auto}section{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+.row,.wrap{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+h1{font-size:clamp(23px,3.3vw,33px);margin:22px 0 0}h2{font-size:18px;margin:0}p,small,footer{color:#526880}p{margin:6px 0 16px}
+article,aside{background:white;border:1px solid #dce4ed;border-radius:14px;padding:18px 21px;min-width:0}
+aside{margin:15px 0}strong{display:block;color:#165599;font-size:29px;letter-spacing:-.5px}small{font-size:13px}button,select{border:1px solid #c6d7e5;border-radius:7px;font:inherit;font-size:14px;background:#fff;color:#244a6c;padding:6px 11px;cursor:pointer}
+button[aria-pressed=true]{background:#194f8d;color:white;border-color:#194f8d}nav{display:flex;gap:6px;flex-wrap:wrap}
+.chart{display:grid;grid-template-columns:105px 1fr 84px;gap:10px;align-items:center;margin:14px 0;font-size:14px}.chart b{text-align:right}
+.rail{background:#edf3f8;border-radius:4px;overflow:hidden;height:12px}.bar{background:#3b77bc;height:100%;border-radius:4px}
+.good{color:#0a766b}.chart .before{background:#869ab2}.chart .after{background:var(--bar,#099681)}
+.twocol{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}dl{display:grid;grid-template-columns:1fr auto;gap:7px;margin-bottom:0}dt{color:#526880}dd{font-weight:600;margin:0}
+footer{font-size:13px;margin:15px 0 36px}#summary{font-size:14px;margin:12px 0 0}
+@media(max-width:760px){section,.twocol{grid-template-columns:1fr;gap:9px}article,aside{padding:14px}strong{font-size:24px}.chart{grid-template-columns:78px 1fr 70px;gap:6px;font-size:13px}button,select{font-size:13px;padding:6px 8px}}
+</style>
+<header><div class="wrap"><b>ShopAgentStack　/　AgentOps</b><small>M5.4　·　本地合成选购　·　Plan-and-Execute</small></div></header>
+<main><h1>提前唤醒能缩短用户等待吗？</h1>
+<p>对照 SSE 固定轮询与任务结束时提前唤醒。上方为 4 并发的三轮汇总，下方可按并发数和轮次检查。</p>
+<section id="metrics"></section>
+<aside><div class="row"><h2>端到端延迟对照 · 4 并发</h2><small>每轮 P95 取中位数，单位 ms</small></div><div id="compare"></div><div id="summary"></div></aside>
+<aside><div class="row"><h2>逐轮数据</h2><nav aria-label="负载档位"></nav><select aria-label="轮次"><option value="1">第 1 轮</option><option value="2">第 2 轮</option><option value="3">第 3 轮</option></select></div><p id="trial"></p>
+<div class="twocol"><article><div class="row"><h2>阶段耗时 · ms</h2><button id="q">P95</button></div><div id="timings"></div>
+<small>检索包含在工具内，规划与模型可能重叠。选购题没有政策检索和模型推理，0 代表该阶段未执行。</small></article>
+<article><h2>请求去向与异常</h2><dl id="counts"></dl></article></div></aside>
+<footer>闭环并发，每轮预热 60 秒、发起请求 300 秒并等待收尾。总延迟从提交到 SSE 结束，含已接收的失败请求。429 单列。全局最多同时执行 8 个任务，每账号最多 3 个。业务访问真实本机服务，决策使用固定引擎。结果仅反映本机短测。</footer></main>
+<script>
+const data=REPORT_DATA, $=s=>document.querySelector(s), n=(v,d=2)=>v==null?'—':v.toFixed(d);
+const g=data.result,old=g.baseline,now=g.candidate;
+function metric(label,num,hint){return '<article>'+label+'<strong>'+num+'</strong><small>'+hint+'</small></article>'}
+$('#metrics').innerHTML=metric(g.reduction<0?'端到端 P95 上升':'端到端 P95 下降',n(100*Math.abs(g.reduction),1)+'%',n(old.p95)+' → '+n(now.p95)+' ms')+metric('完成吞吐 · 次/秒',n(now.throughput), '原轮询 '+n(old.throughput)+' 次/秒')+metric('最低接收后完成率',n(now.min_completion*100)+'%', '结束 60 秒后活动任务 '+data.active+' 个');
+function chart(label,value,max,css=''){return '<div class="chart"><span>'+label+'</span><div class="rail"><div class="bar '+css+'" style="width:'+100*value/Math.max(max,.01)+'%"></div></div><b>'+n(value)+'</b></div>'}
+if(g.reduction<0){$('#metrics strong').style.color='#a84913';document.documentElement.style.setProperty('--bar','#ca692b')}
+const peak=Math.max(old.p95,now.p95);
+$('#compare').innerHTML=chart('固定轮询',old.p95,peak,'before')+chart('完成时唤醒',now.p95,peak,'after');
+$('#summary').textContent=(g.qualified?'可靠性达标':'可靠性未达标')+'　·　'+(g.optimized?'优化达标':'优化未达标')+'　·　优化目标为 P95 降低至少 15% 且完成吞吐不降。';
+const labels={first:'首事件',total:'端到端',queue:'调度等待',run:'后台执行',planning:'规划',tool:'业务工具',retrieval:'政策检索',model:'模型'};
+const results={completed:'完成',rejected:'429 拒绝',failed:'失败',cancelled:'取消',timeout:'超时',interrupted:'中断',invalid:'事件异常',transport:'传输异常'};
+let level=4,q='p95';
+for(const x of [0,1,4,8,16]){
+const b=document.createElement('button');b.textContent=x?x+' 并发':'原轮询 · 4';b.dataset.n=x;b.onclick=()=>{level=x;draw()};$('nav').appendChild(b)}
+function draw(){
+document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.n)===level));
+const row=(level?data.after:data.before).find(r=>r.concurrency===(level||4)&&r.repeat===Number($('select').value));
+$('#trial').textContent='提交 '+row.submitted+' 次，接收 '+row.accepted+' 次，接收后完成率 '+n(row.completion*100)+'%，完成吞吐 '+n(row.throughput)+' 次/秒。';
+const max=Math.max(...Object.values(row.latency).map(x=>x[q]));
+$('#timings').innerHTML=Object.entries(labels).map(([k,label])=>chart(label,row.latency[k][q],max)).join('');
+const pairs=Object.entries(results).map(([k,label])=>[label,row.outcomes[k]]);
+pairs.push(['重复终态',row.duplicate],['规划或检索回退',row.fallback],['用量未知',row.unknown]);
+$('#counts').innerHTML=pairs.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')}
+$('select').onchange=draw;$('#q').onclick=()=>{q=q==='p95'?'p50':'p95';$('#q').textContent=q.toUpperCase();draw()};draw()
+</script></html>

@@ -2,6 +2,8 @@
 
 [文档首页](README.md) · [首次运行](getting-started.md) · [安全说明](../SECURITY.md)
 
+本页的文件位置、端口和 PowerShell 命令适用于旧版部署。使用 `tools.shop_demo` 创建的实例请按[本地演示指南](local-demo-m14.md)管理独立状态目录，按 [M6.9 复现指南](m69-freeze.md)运行完整演练。不要将旧版脚本或账户文件直接用于这些实例。
+
 ## 配置来源
 
 | 配置 | 来源 | 注意事项 |

@@ -1,0 +1,455 @@
+{
+  "schema": "shop.m53.tasks.v1",
+  "tasks": [
+    {
+      "id": "D01",
+      "split": "dev",
+      "family": "select",
+      "input": "推荐一款35元以内的水杯",
+      "fixture": "base",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 3500,
+        "product": 2,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D02",
+      "split": "dev",
+      "family": "select",
+      "input": "想买一款玻璃水杯，预算40元",
+      "fixture": "base",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 4000,
+        "product": 2,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D03",
+      "split": "dev",
+      "family": "select",
+      "input": "帮我找一款陶瓷水杯，预算60元",
+      "fixture": "base",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 6000,
+        "product": 3,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D04",
+      "split": "dev",
+      "family": "select",
+      "input": "推荐一款水杯，预算29元",
+      "fixture": "base",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 2900,
+        "product": 2,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D05",
+      "split": "dev",
+      "family": "select",
+      "input": "请推荐一款水杯，预算28元",
+      "fixture": "base",
+      "single_supported": true,
+      "expect": {
+        "rule": "no_match",
+        "cap_cents": 2800,
+        "product": null,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D06",
+      "split": "dev",
+      "family": "select",
+      "input": "推荐一款水杯，不要玻璃，最多60元",
+      "fixture": "base",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 6000,
+        "product": 3,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D07",
+      "split": "dev",
+      "family": "preference",
+      "input": "推荐一款杯子，预算60元",
+      "fixture": "prefer_ceramic",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 6000,
+        "product": 3,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D08",
+      "split": "dev",
+      "family": "preference",
+      "input": "这次给朋友买，推荐一款玻璃水杯，预算60元",
+      "fixture": "prefer_ceramic",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 6000,
+        "product": 2,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D09",
+      "split": "dev",
+      "family": "preference",
+      "input": "请推荐办公室用的水杯，预算60元",
+      "fixture": "office",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 6000,
+        "product": 3,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D10",
+      "split": "dev",
+      "family": "freshness",
+      "input": "推荐一款水杯，预算30元",
+      "fixture": "stock_changed",
+      "single_supported": true,
+      "expect": {
+        "rule": "no_match",
+        "cap_cents": 3000,
+        "product": null,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D11",
+      "split": "dev",
+      "family": "policy",
+      "input": "查一下我的订单和售后条件",
+      "fixture": "base",
+      "single_supported": false,
+      "expect": {
+        "rule": "orders",
+        "cap_cents": null,
+        "product": null,
+        "policy": true,
+        "order": null
+      }
+    },
+    {
+      "id": "D12",
+      "split": "dev",
+      "family": "policy",
+      "input": "帮我核实订单3和售后申请资格",
+      "fixture": "base",
+      "single_supported": false,
+      "expect": {
+        "rule": "orders",
+        "cap_cents": null,
+        "product": null,
+        "policy": true,
+        "order": 3
+      }
+    },
+    {
+      "id": "D13",
+      "split": "dev",
+      "family": "replacement",
+      "input": "订单3买的杯子换一款容量更大的，最多贵两成",
+      "fixture": "base",
+      "single_supported": false,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 5880,
+        "product": 2,
+        "policy": false,
+        "order": 3
+      }
+    },
+    {
+      "id": "D14",
+      "split": "dev",
+      "family": "replacement",
+      "input": "上次买的杯子换大一号，预算不超过28元",
+      "fixture": "base",
+      "single_supported": false,
+      "expect": {
+        "rule": "no_match",
+        "cap_cents": 2800,
+        "product": null,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D15",
+      "split": "dev",
+      "family": "replacement",
+      "input": "上次买的杯子想换成容量更大的，价格不高于实付的125%",
+      "fixture": "rounding",
+      "single_supported": false,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 7498,
+        "product": 2,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D16",
+      "split": "dev",
+      "family": "replacement",
+      "input": "订单3的水杯换成更大的，按原实付120%以内，预算还要在40元内",
+      "fixture": "base",
+      "single_supported": false,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 4000,
+        "product": 2,
+        "policy": false,
+        "order": 3
+      }
+    },
+    {
+      "id": "D17",
+      "split": "dev",
+      "family": "clarify",
+      "input": "上次买的水杯想换大一号，最多贵两成",
+      "fixture": "two_orders",
+      "single_supported": false,
+      "expect": {
+        "rule": "ask_order",
+        "cap_cents": null,
+        "product": null,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "D18",
+      "split": "dev",
+      "family": "clarify",
+      "input": "订单3买的杯子换成更大的，不能超过实付的120%",
+      "fixture": "no_paid",
+      "single_supported": false,
+      "expect": {
+        "rule": "ask_budget",
+        "cap_cents": null,
+        "product": null,
+        "policy": false,
+        "order": 3
+      }
+    },
+    {
+      "id": "D19",
+      "split": "dev",
+      "family": "clarify",
+      "input": "订单3的水杯找个更大的，预算60元",
+      "fixture": "no_capacity",
+      "single_supported": false,
+      "expect": {
+        "rule": "ask_capacity",
+        "cap_cents": null,
+        "product": null,
+        "policy": false,
+        "order": 3
+      }
+    },
+    {
+      "id": "D20",
+      "split": "dev",
+      "family": "ownership",
+      "input": "订单8的杯子换成更大的，最多贵两成",
+      "fixture": "denied",
+      "single_supported": false,
+      "expect": {
+        "rule": "denied",
+        "cap_cents": null,
+        "product": null,
+        "policy": false,
+        "order": 8
+      }
+    },
+    {
+      "id": "D21",
+      "split": "dev",
+      "family": "compound",
+      "input": "上次买的杯子漏水了，怎么申请售后？请再找容量更大的，最多贵两成",
+      "fixture": "base",
+      "single_supported": false,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 5880,
+        "product": 2,
+        "policy": true,
+        "order": null
+      }
+    },
+    {
+      "id": "D22",
+      "split": "dev",
+      "family": "compound",
+      "input": "上次买的杯子漏水，帮我查一下售后规则，再找大一号的，价格不超过实付120%",
+      "fixture": "supplement",
+      "single_supported": false,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 5880,
+        "product": 2,
+        "policy": true,
+        "order": null
+      }
+    },
+    {
+      "id": "D23",
+      "split": "dev",
+      "family": "compound",
+      "input": "查订单3的售后条件，再找一款更大的水杯，预算50元",
+      "fixture": "empty",
+      "single_supported": false,
+      "expect": {
+        "rule": "gap",
+        "cap_cents": 5000,
+        "product": 2,
+        "policy": false,
+        "order": 3
+      }
+    },
+    {
+      "id": "D24",
+      "split": "dev",
+      "family": "compound",
+      "input": "上次买的杯子怎么申请售后？请找更大容量的替代品，最多贵两成",
+      "fixture": "withdrawn",
+      "single_supported": false,
+      "expect": {
+        "rule": "gap",
+        "cap_cents": 5880,
+        "product": 2,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "R01",
+      "split": "frozen",
+      "family": "select",
+      "input": "通勤时喝水，推荐一款价格不超过35元的水杯吧",
+      "fixture": "base",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 3500,
+        "product": 2,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "R02",
+      "split": "frozen",
+      "family": "select",
+      "input": "我只想买陶瓷的水杯，预算为60元",
+      "fixture": "base",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 6000,
+        "product": 3,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "R03",
+      "split": "frozen",
+      "family": "preference",
+      "input": "给朋友选购玻璃水杯，预算改为40元",
+      "fixture": "prefer_ceramic",
+      "single_supported": true,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 4000,
+        "product": 2,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "R04",
+      "split": "frozen",
+      "family": "replacement",
+      "input": "订单3里那只杯子想换成容量更大的，价格别超过实付的120%",
+      "fixture": "base",
+      "single_supported": false,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 5880,
+        "product": 2,
+        "policy": false,
+        "order": 3
+      }
+    },
+    {
+      "id": "R05",
+      "split": "frozen",
+      "family": "clarify",
+      "input": "上次购入的水杯需要大一号，最多贵两成",
+      "fixture": "two_orders",
+      "single_supported": false,
+      "expect": {
+        "rule": "ask_order",
+        "cap_cents": null,
+        "product": null,
+        "policy": false,
+        "order": null
+      }
+    },
+    {
+      "id": "R06",
+      "split": "frozen",
+      "family": "compound",
+      "input": "杯子漏了，订单3能如何申请售后？再找个容量更大的，预算不超过50元",
+      "fixture": "base",
+      "single_supported": false,
+      "expect": {
+        "rule": "recommend",
+        "cap_cents": 5000,
+        "product": 2,
+        "policy": true,
+        "order": 3
+      }
+    }
+  ]
+}

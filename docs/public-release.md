@@ -15,6 +15,12 @@
 - 展示素材使用合成业务数据，检查图片中的账号、联系方式与地址。
 - 功能介绍与代码保持一致，明确模拟流程、部署边界和第三方来源。
 
+## M6.9 的公开范围
+
+公开源代码保留合成任务、评测程序和技术说明。演示附件使用项目绘制的合成轨迹，包含多个实验场景。客户、客服和管理端截图以[清单](assets/screenshots/manifest.json)为准。本机原始输出、历史复算档案、个人求职资料、训练权重和未核实来源的旧截图均不随版本发布。
+
+下载时对照 [M6.9 版本页](https://github.com/volcano-code/ShopAgentStack/releases/tag/M6.9)的提交号和附件摘要。通过[源码检查与复现步骤](m69-freeze.md)运行本地验证。远端测试以对应提交的 [Shop quality](https://github.com/volcano-code/ShopAgentStack/actions/workflows/shop-quality.yml) 记录为准。
+
 ## 发布流程
 
 1. 按安装指南构建并运行应用，检查迁移、数据导入、模型缓存与端口配置。

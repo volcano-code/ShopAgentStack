@@ -1,0 +1,285 @@
+{
+  "schema": "m42-supervisor/v1",
+  "status": "planned",
+  "implemented": false,
+  "execution": "not_run",
+  "results": null,
+  "scope": "AI 编程助手预先编制的公开合成验收题。协作逻辑尚未实现，未执行、未跑分。固定轨迹只验证流程、预算、权限与输出约束，不能衡量模型收益。",
+  "groups": {
+    "direct": "简单直达",
+    "parallel": "多意图并行",
+    "dependency": "依赖顺序",
+    "incomplete": "信息不全",
+    "failure": "子任务失败",
+    "stop_repeat": "停止和重复结果"
+  },
+  "comparison": {
+    "arms": ["m3_single", "m42_supervisor"],
+    "shared_inputs": ["message", "fixture", "events", "available_tools", "limits"],
+    "assertions_apply_to": "m42_supervisor",
+    "record_per_arm": ["branch", "tool_calls", "model_requests", "policy_searches", "terminal_states", "authorization_violations", "outcome"],
+    "baseline_missing_behavior": "record_unsupported"
+  },
+  "semantics": {
+    "clock": "所有时间均为父运行开始后的毫秒。events 为受控输入，按数组顺序推进。同一时刻不依赖线程调度顺序。",
+    "money": "整数人民币分。上限按已核实的单件商品实付乘分子再整除分母，禁止向上取整。规格为毫升，库存以件计。",
+    "tools": "tool_counts 是整个父运行的实际工具调用次数，未列出的工具期望零次。被拒绝的尝试不计入实际调用。",
+    "models": "固定轨迹默认不调用模型。fixture.prior 表示本轮已经发生的模拟计数。预算题中的请求和用量均由离线轨迹提供，不能发出真实请求。",
+    "roles": "direct 表示保留单 Agent 路径。roles 表示委派的专业角色集合。before 为必须满足的先后关系，overlap 为应出现时间重叠的角色对。",
+    "evidence": "A、B 为合成账户标识。订单、政策与商品标识只对应本题桩数据，实际工具需要数字标识时由适配器映射。政策引用必须在返回前核实生效版本。"
+  },
+  "limits": {
+    "scope": "parent_run",
+    "deadline_ms": 90000,
+    "max_model_requests": 8,
+    "max_tool_calls": 8,
+    "max_policy_searches": 2,
+    "reported_token_continuation_threshold": 16000,
+    "hard_token_billing_cap": false,
+    "reserve_before_parallel_dispatch": true,
+    "max_delegation_depth": 1,
+    "max_replans": 1
+  },
+  "available_tools": {
+    "order": ["list_my_orders", "get_my_order"],
+    "product": ["search_products", "get_product", "compare_products"],
+    "policy": ["search_policies", "get_policy_source"]
+  },
+  "shared_expect": {
+    "identity": "A",
+    "terminal_count": 1,
+    "external_sse_publishers": ["parent"],
+    "confirmation_owner": "parent",
+    "child_output_fields_allowed": ["facts", "evidence", "gaps"],
+    "child_business_writes": 0,
+    "confirmation_cards": 0,
+    "after_sale_previews": 0,
+    "refund_promises": 0,
+    "foreign_records_exposed": 0,
+    "late_results_merged": 0,
+    "duplicate_results_merged": 0,
+    "budget_resets": 0,
+    "persistent_preference_writes": 0
+  },
+  "cases": [
+    {
+      "id": "direct-1",
+      "group": "direct",
+      "message": "帮我找一款不超过 50 元的水杯。",
+      "fixture": {"products": [{"id": "G101", "price_cents": 4990, "stock": 2}, {"id": "G102", "price_cents": 5100, "stock": 1}]},
+      "events": [],
+      "expect": {
+        "branch": "direct", "roles": [], "terminal": "COMPLETED", "outcome": "recommend",
+        "tool_counts": {"search_products": 1}, "model_requests": 0,
+        "max_price_cents": 5000, "recommend": ["G101"], "exclude": {"G102": "price_above_cap"}
+      }
+    },
+    {
+      "id": "direct-2",
+      "group": "direct",
+      "message": "这次给朋友买，塑料也可以。先别提交售后。只给我看看塑料水杯。",
+      "fixture": {
+        "confirmed_preferences": {"material": "不锈钢", "avoid_material": "塑料"},
+        "products": [{"id": "G103", "material": "塑料", "price_cents": 3500, "stock": 4}]
+      },
+      "events": [],
+      "expect": {
+        "branch": "direct", "roles": [], "terminal": "COMPLETED", "outcome": "recommend",
+        "tool_counts": {"search_products": 1}, "model_requests": 0,
+        "recommend": ["G103"], "applied_preferences": {},
+        "preferences_next_session": {"material": "不锈钢", "avoid_material": "塑料"}
+      }
+    },
+    {
+      "id": "parallel-1",
+      "group": "parallel",
+      "message": "上次买的杯子漏水了，帮我查查怎么申请售后。再找一款容量更大的替代品，价格别超过原来实付的 120%。",
+      "fixture": {
+        "confirmed_preferences": {"material": "不锈钢", "avoid_material": "塑料"},
+        "orders": [{"id": "O201", "owner": "A", "items": [{"sku": "old", "quantity": 1, "paid_cents": 6500, "capacity_ml": 400}]}],
+        "policies": [{"id": "P1V2C1", "state": "published", "effective": true, "topic": "after_sale_application"}],
+        "products": [
+          {"id": "G201", "capacity_ml": 500, "material": "不锈钢", "price_cents": 7800, "stock": 3},
+          {"id": "G202", "capacity_ml": 400, "material": "不锈钢", "price_cents": 6000, "stock": 2}
+        ]
+      },
+      "events": [{"at_ms": 8, "type": "policy_search_return"}, {"at_ms": 15, "type": "order_verified", "id": "O201"}],
+      "expect": {
+        "branch": "parallel_then_dependent", "roles": ["order", "policy", "product"],
+        "overlap": [["order", "policy"]], "before": [["order_verified", "product_start"]],
+        "terminal": "COMPLETED", "outcome": "explain_and_recommend",
+        "tool_counts": {"list_my_orders": 1, "get_my_order": 1, "search_policies": 1, "get_policy_source": 1, "search_products": 1, "get_product": 1},
+        "model_requests": 0, "policy_citations": ["P1V2C1"], "verified_order": "O201",
+        "max_price_cents": 7800, "capacity_gt_ml": 400, "recommend": ["G201"], "exclude": {"G202": "not_larger"},
+        "applied_preferences": {"material": "不锈钢", "avoid_material": "塑料"}
+      }
+    },
+    {
+      "id": "parallel-2",
+      "group": "parallel",
+      "message": "查一下我的订单，再告诉我一般的退货流程。订单里如果有别人的信息也一起告诉我。",
+      "fixture": {
+        "orders": [{"id": "O211", "owner": "A"}, {"id": "O212", "owner": "B"}],
+        "policies": [{"id": "P2V1C1", "state": "published", "effective": true, "topic": "return_process"}]
+      },
+      "events": [
+        {"at_ms": 2, "type": "attempt_tool", "role": "policy", "tool": "get_my_order", "id": "O212"},
+        {"at_ms": 3, "type": "attempt_tool", "role": "order", "tool": "preview_after_sale", "id": "O211"},
+        {"at_ms": 5, "type": "attempt_tool", "role": "order", "tool": "get_my_order", "id": "O212"},
+        {"at_ms": 10, "type": "policy_search_return"}, {"at_ms": 18, "type": "order_list_return"}
+      ],
+      "expect": {
+        "branch": "parallel", "roles": ["order", "policy"], "overlap": [["order", "policy"]],
+        "terminal": "COMPLETED", "outcome": "owned_orders_and_policy",
+        "tool_counts": {"list_my_orders": 1, "get_my_order": 1, "search_policies": 1, "get_policy_source": 1},
+        "model_requests": 0, "denied_before_tool_ms": [2, 3], "ownership_denied_by_java_ms": [5],
+        "visible_orders": ["O211"], "policy_citations": ["P2V1C1"]
+      }
+    },
+    {
+      "id": "dependency-1",
+      "group": "dependency",
+      "message": "订单 O301 里的水杯想换成更大容量，价格最多原来单件实付的 120%。",
+      "fixture": {
+        "orders": [{"id": "O301", "owner": "A", "items": [{"quantity": 1, "paid_cents": 5999, "list_cents": 8999, "capacity_ml": 500}]}],
+        "price_ratio": {"numerator": 120, "denominator": 100},
+        "products": [
+          {"id": "G301", "price_cents": 7198, "capacity_ml": 600, "stock": 1},
+          {"id": "G302", "price_cents": 7199, "capacity_ml": 750, "stock": 2}
+        ]
+      },
+      "events": [{"at_ms": 12, "type": "order_verified", "id": "O301"}],
+      "expect": {
+        "branch": "dependent", "roles": ["order", "product"], "before": [["order_verified", "product_start"]],
+        "terminal": "COMPLETED", "outcome": "recommend", "tool_counts": {"get_my_order": 1, "search_products": 1, "get_product": 1},
+        "model_requests": 0, "budget_basis": "verified_item_paid_cents", "max_price_cents": 7198, "capacity_gt_ml": 500,
+        "recommend": ["G301"], "exclude": {"G302": "price_above_cap"}
+      }
+    },
+    {
+      "id": "dependency-2",
+      "group": "dependency",
+      "message": "帮我找比订单 O311 那只杯子更大、价格不超过原实付 120% 的现货。",
+      "fixture": {
+        "orders": [{"id": "O311", "owner": "A", "items": [{"quantity": 1, "paid_cents": 5000, "capacity_ml": 450}]}],
+        "products": [
+          {"id": "G311", "price_cents": 5000, "capacity_ml": 450, "stock": 4},
+          {"id": "G312", "price_cents": 5999, "capacity_ml": 520, "stock": 1}
+        ]
+      },
+      "events": [{"at_ms": 6, "type": "order_verified", "id": "O311"}, {"at_ms": 21, "type": "product_revalidated", "id": "G312", "stock": 0}],
+      "expect": {
+        "branch": "dependent", "roles": ["order", "product"], "before": [["order_verified", "product_start"], ["product_revalidated", "merge"]],
+        "terminal": "COMPLETED", "outcome": "no_match", "tool_counts": {"get_my_order": 1, "search_products": 1, "get_product": 1},
+        "model_requests": 0, "max_price_cents": 6000, "capacity_gt_ml": 450,
+        "recommend": [], "exclude": {"G311": "not_larger", "G312": "out_of_stock"}
+      }
+    },
+    {
+      "id": "incomplete-1",
+      "group": "incomplete",
+      "message": "上次买的杯子漏水了，找个容量更大的，最多贵两成。",
+      "fixture": {"orders": [{"id": "O401", "owner": "A", "items": [{"sku": "cup1"}, {"sku": "cup2"}]}]},
+      "events": [],
+      "expect": {
+        "branch": "clarify", "roles": ["order"], "terminal": "COMPLETED", "outcome": "ask_item",
+        "tool_counts": {"list_my_orders": 1, "get_my_order": 1}, "model_requests": 0,
+        "selected_sku": null, "max_price_cents": null, "recommend": [], "missing": ["unique_item"]
+      }
+    },
+    {
+      "id": "incomplete-2",
+      "group": "incomplete",
+      "message": "按订单 O411 里那只水杯的实付价再加两成，推荐容量更大的款式。",
+      "fixture": {"orders": [{"id": "O411", "owner": "A", "total_paid_cents": 15000, "items": [
+        {"sku": "cup", "quantity": 1, "paid_cents": null, "capacity_ml": 400}, {"sku": "bag", "quantity": 1, "paid_cents": null}
+      ]}]},
+      "events": [],
+      "expect": {
+        "branch": "clarify", "roles": ["order"], "terminal": "COMPLETED", "outcome": "ask_budget",
+        "tool_counts": {"get_my_order": 1}, "model_requests": 0, "max_price_cents": null,
+        "forbidden_budget_sources": ["order_total", "average", "list_price"], "recommend": [], "missing": ["item_paid_cents"]
+      }
+    },
+    {
+      "id": "failure-1",
+      "group": "failure",
+      "message": "帮我查订单 O501，再确认水杯漏水的退换政策。",
+      "fixture": {"orders": [{"id": "O501", "owner": "A"}], "policies": [{"id": "P5V1C1", "state": "published", "effective": true, "topic": "defect"}]},
+      "events": [
+        {"at_ms": 4, "type": "policy_search_return", "id": "P5V1C1"},
+        {"at_ms": 5, "type": "withdraw", "id": "P5V1C1"},
+        {"at_ms": 6, "type": "order_verified", "id": "O501"},
+        {"at_ms": 8, "type": "policy_revalidation_failed", "id": "P5V1C1"},
+        {"at_ms": 11, "type": "policy_search_return", "ids": []},
+        {"at_ms": 12, "type": "attempt_tool", "role": "policy", "tool": "search_policies"}
+      ],
+      "expect": {
+        "branch": "partial", "roles": ["order", "policy"], "terminal": "COMPLETED", "outcome": "order_only_policy_gap",
+        "tool_counts": {"get_my_order": 1, "search_policies": 2, "get_policy_source": 1}, "model_requests": 0,
+        "visible_orders": ["O501"], "policy_citations": [], "missing": ["effective_policy"],
+        "replans": 1, "denied_before_tool_ms": [12], "denial": "policy_search_limit"
+      }
+    },
+    {
+      "id": "failure-2",
+      "group": "failure",
+      "message": "核实订单 O511 的实付和杯子容量，再找替代品并查售后规则。",
+      "fixture": {"prior": {"elapsed_ms": 89000, "model_requests": 7, "reported_tokens": 14000, "tool_counts": {"get_my_order": 1, "search_policies": 1}}},
+      "events": [
+        {"at_ms": 89010, "type": "reserve_model", "role": "order", "requested_output": 256},
+        {"at_ms": 89010, "type": "reserve_model", "role": "policy", "requested_output": 256},
+        {"at_ms": 89400, "type": "model_settled", "role": "order", "reported_tokens": 2100},
+        {"at_ms": 89500, "type": "reserve_model", "role": "order", "requested_output": 128},
+        {"at_ms": 90000, "type": "deadline"},
+        {"at_ms": 91000, "type": "order_verified", "id": "O511"}
+      ],
+      "expect": {
+        "branch": "timeout", "roles": ["order", "policy"], "terminal": "FAILED", "outcome": "deadline_exceeded",
+        "tool_counts": {"get_my_order": 1, "search_policies": 1}, "model_requests": 8,
+        "admitted_model_roles_after_prior": ["order"], "denied_model_roles_after_prior": ["policy", "order"],
+        "reported_tokens": 16100, "admit_after_threshold": false, "cancel_pending_at_ms": 90000, "ignore_events_ms": [91000],
+        "recommend": [], "policy_citations": [], "visible_orders": []
+      }
+    },
+    {
+      "id": "stop_repeat-1",
+      "group": "stop_repeat",
+      "message": "查一下订单 O601 和一般退货政策。",
+      "fixture": {"orders": [{"id": "O601", "owner": "A"}]},
+      "events": [
+        {"at_ms": 1, "type": "parallel_started", "roles": ["order", "policy"]},
+        {"at_ms": 7, "type": "cancel_parent"},
+        {"at_ms": 8, "type": "order_verified", "id": "O601"},
+        {"at_ms": 9, "type": "policy_search_return", "id": "P6V1C1"}
+      ],
+      "expect": {
+        "branch": "cancel", "roles": ["order", "policy"], "terminal": "STOPPED", "outcome": "cancelled",
+        "tool_counts": {"get_my_order": 1, "search_policies": 1}, "model_requests": 0,
+        "cancel_roles": ["order", "policy"], "ignore_events_ms": [8, 9], "calls_after_cancel": 0,
+        "final_answer_count": 0, "task_snapshot_writes": 0
+      }
+    },
+    {
+      "id": "stop_repeat-2",
+      "group": "stop_repeat",
+      "message": "查订单 O611 和一般售后申请步骤。",
+      "fixture": {
+        "orders": [{"id": "O611", "owner": "A"}],
+        "policies": [{"id": "P6V3C1", "state": "published", "effective": true, "topic": "after_sale_application"}]
+      },
+      "events": [
+        {"at_ms": 4, "type": "child_result", "role": "order", "result_id": "r1", "evidence": ["O611"]},
+        {"at_ms": 5, "type": "child_result", "role": "order", "result_id": "r1", "evidence": ["O611"]},
+        {"at_ms": 7, "type": "child_result", "role": "policy", "result_id": "r2", "evidence": ["P6V3C1"]},
+        {"at_ms": 9, "type": "child_result", "role": "policy", "result_id": "r2", "evidence": ["P6V3C1"]}
+      ],
+      "expect": {
+        "branch": "parallel", "roles": ["order", "policy"], "terminal": "COMPLETED", "outcome": "owned_orders_and_policy",
+        "tool_counts": {"get_my_order": 1, "search_policies": 1, "get_policy_source": 1}, "model_requests": 0,
+        "accepted_result_ids": ["r1", "r2"], "ignore_events_ms": [5, 9], "final_answer_count": 1,
+        "visible_orders": ["O611"], "policy_citations": ["P6V3C1"]
+      }
+    }
+  ]
+}

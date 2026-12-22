@@ -20,6 +20,9 @@ export default defineConfig({
   outputDir: resolve(state, "private-browser"),
   use: {
     baseURL, browserName: "chromium", headless: true,
+    ...((process.env.SHOP_E2E_M62R_SKU === "true" || process.env.SHOP_E2E_M63 === "true") &&
+      process.env.SHOP_E2E_BROWSER_CHANNEL === "chrome"
+      ? { channel: "chrome" } : {}),
     trace: "off", video: "off", screenshot: "off",
     viewport: { width: 1440, height: 1000 },
   },

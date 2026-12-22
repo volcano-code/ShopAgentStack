@@ -43,7 +43,7 @@ worker 在 business 内部网络中运行，`HF_HUB_OFFLINE=1` / `TRANSFORMERS_O
 最终独立回读比较 Java 当前 epoch、索引 Outbox generation、真实 Milvus 集合行数和
 当前可见 MySQL 条款数。专用实验 sentinel 集合在重建前创建，验证 live generation
 清理不误删它、搜索不选择它，且不留下旧 live 集合。测试不连接任何既有实验集合。
-随后在同一环境运行既有两个 MCP 确认/归属用例和三个 Playwright 用例及退款数据库核查。
+随后在同一环境按 [M6.9 验收清单](../tools/shop_e2e/evidence.py)运行四个 MCP 用例和三个 Playwright 用例，并回读数据库核查模拟退款。
 对话模型仍为显式 fixture，支付与退款仍是本地模拟，不证明真实 LLM 或真实资金流程。
 
 ## 使用

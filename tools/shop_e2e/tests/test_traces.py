@@ -23,6 +23,8 @@ def payload(kind='approval'):
                         ('llm.call', 2, 'shop-agent-stack-agent'), ('tool.call', 2, 'shop-agent-stack-agent'),
                         ('mcp.request', 4, 'shop-agent-stack-mcp'), ('commerce.call', 5, 'shop-agent-stack-mcp'),
                         ('commerce.request', 6, 'shop-commerce-portal')]
+    if kind == 'agent':
+        descriptions.append(('agent.persist', 2, 'shop-agent-stack-agent'))
     result = {'resourceSpans': []}
     for i, (name, parent, service) in enumerate(descriptions, 1):
         span = {'name': name, 'traceId': TID, 'spanId': f'{i:016x}', 'attributes': []}
@@ -35,7 +37,7 @@ def payload(kind='approval'):
 @pytest.mark.parametrize('kind', ['agent', 'approval'])
 def test_full_chain_with_separate_human_request(kind):
     result = t.verify(payload(kind), TID, kind)
-    assert result['verified'] and result['span_count'] == (7 if kind == 'agent' else 4)
+    assert result['verified'] and result['span_count'] == (8 if kind == 'agent' else 4)
     assert 'attributes' not in json.dumps(result)
 
 
@@ -116,3 +118,68 @@ def test_preflight_java_artifacts_cannot_dirty_source_checkout():
     assert upload['with']['path']=='.local/java-tracing/'
     result=subprocess.run(['git','check-ignore','--no-index','-q','.local/java-tracing/tests.json'],cwd=ROOT)
     assert result.returncode==0
+
+
+def test_planner_and_retrieval_need_a_continuous_path_to_java():
+    data=payload("planning")
+    groups=data["resourceSpans"]
+    def span(index):
+        return groups[index-1]["scopeSpans"][0]["spans"][0]
+    span(3)["name"]="agent.plan"
+    groups.append(deepcopy(groups[4]))
+    span(8).update(name="retrieval.search",spanId=f"{8:016x}",parentSpanId=f"{5:016x}")
+    span(6)["parentSpanId"]=f"{8:016x}"
+    span(2)["attributes"]=[{"key":"shop.strategy","value":{"stringValue":"plan_execute"}}]
+    assert t.verify(data,TID,"planning")["verified"]
+    span(6)["parentSpanId"]=f"{5:016x}"
+    with pytest.raises(ValueError):
+        t.verify(data,TID,"planning")
+
+
+def test_strategy_cannot_be_a_customer_identifier():
+    data=payload("agent")
+    data["resourceSpans"][1]["scopeSpans"][0]["spans"][0]["attributes"]=[
+        {"key":"shop.strategy","value":{"stringValue":"user-59882"}}]
+    with pytest.raises(ValueError):
+        t.verify(data,TID,"agent")
+
+
+def test_collector_preserves_only_registered_business_span_names():
+    config = yaml.safe_load((ROOT / 'deploy/observability/otel-collector.yaml').read_text())
+    rules = config['processors']['transform/privacy']['trace_statements']
+    mask, = [r for r in rules if 'IsMatch(span.name,' in r]
+    pattern = re.search(r'IsMatch\(span.name, "([^"]+)"\)', mask).group(1)
+    assert all(re.search(pattern, name) for name in t.NAMES | {'agent.persist'})
+    for unknown in ('agentXpersist', 'agent.persist.extra', 'unregistered', 'redacted.operation'):
+        assert not re.search(pattern, unknown)
+
+
+@pytest.mark.parametrize('invalid', ['missing', 'wrong-service', 'wrong-parent', 'attribute',
+                                     'redacted', 'child', 'duplicate', 'approval'])
+def test_terminal_persistence_is_a_single_agent_run_leaf(invalid):
+    data = payload()
+    group = deepcopy(payload('agent')['resourceSpans'][-1])
+    if invalid != 'approval':
+        data = payload('agent')
+        data['resourceSpans'].pop()
+    groups = data['resourceSpans']
+    span = group['scopeSpans'][0]['spans'][0]
+    if invalid != 'missing':
+        groups.append(group)
+    if invalid == 'wrong-service':
+        group['resource']['attributes'][0]['value']['stringValue'] = 'shop-agent-stack-mcp'
+    if invalid == 'wrong-parent':
+        span['parentSpanId'] = f'{4:016x}'
+    if invalid == 'attribute':
+        span['attributes'].append({'key':'shop.run.status', 'value':{'stringValue':'COMPLETED'}})
+    if invalid == 'redacted':
+        span['name'] = 'redacted.operation'
+    if invalid in ('child', 'duplicate'):
+        extra = deepcopy(group)
+        other = extra['scopeSpans'][0]['spans'][0]
+        other['spanId'] = f'{9:016x}'
+        if invalid == 'child':
+            other.update(name='llm.call', parentSpanId=span['spanId'])
+        groups.append(extra)
+    with pytest.raises(ValueError):
+        t.verify(data, TID, 'approval' if invalid == 'approval' else 'agent')

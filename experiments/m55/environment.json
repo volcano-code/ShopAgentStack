@@ -1,0 +1,16 @@
+{
+  "torch": "2.10.0",
+  "transformers": "5.6.0.dev0",
+  "accelerate": "1.13.0",
+  "safetensors": "0.7.0",
+  "peft": "0.19.1",
+  "httpx": "0.28.1",
+  "psutil": "7.2.2",
+  "vllm": "0.19.0",
+  "numpy": "2.2.6",
+  "tokenizers": "0.22.2",
+  "nvidia-ml-py": "13.595.45",
+  "triton": "3.6.0",
+  "transformers_qwen35_sha256": "3e2b6239e4b2c3e512d4f9836a1dba12e975ae652407e84f2d3c2beebf0c9528",
+  "python": "3.10"
+}

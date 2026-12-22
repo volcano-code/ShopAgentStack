@@ -88,3 +88,41 @@ async def test_no_silent_test_fallback(monkeypatch):
     assert not any(p["id"]=="fixture" for p in public)
     assert "synthetic-secret" not in str(public)
     with pytest.raises(ValueError): await complete("fixture",[],[])
+
+
+def test_run_claim_owner_and_one_winner_even_across_threads(tmp_path):
+    store = Store(str(tmp_path / "claim.sqlite"))
+    sid = store.new_session(1)["id"]
+    rid, _ = store.create_run(sid, 1, "a", "hello", "fixture")
+    with pytest.raises(StoreError) as exc:
+        store.claim_run(rid, 2)
+    assert exc.value.code == 404
+    with ThreadPoolExecutor(4) as pool:
+        assert sum(pool.map(lambda _: store.claim_run(rid, 1), range(8))) == 1
+    assert [e["data"]["status"] for e in store.events(rid)] == ["QUEUED", "RUNNING"]
+    store.state(rid, "COMPLETED")
+    before = store.events(rid)
+    assert not store.claim_run(rid, 1)
+    store.state(rid, "FAILED")
+    store.emit(rid, "assistant", {"text": "late"})
+    assert store.events(rid) == before
+    assert store.run_status(rid, 1) == "COMPLETED"
+
+
+def test_stop_reserves_terminal_and_restart_keeps_uncertain_cancellation(tmp_path):
+    store = Store(str(tmp_path / "cancel.sqlite"))
+    sid = store.new_session(1)["id"]
+    rid, _ = store.create_run(sid, 1, "a", "hello", "fixture")
+    store.emit(rid, "preview", {"id": "operation"})
+    store.state(rid, "WAITING_CONFIRMATION")
+    store.begin_stop(rid)
+    store.state(rid, "FAILED")
+    store.emit(rid, "assistant", {"text": "late"})
+    assert store.run_status(rid, 1) == "STOPPING"
+    assert all(e["kind"] != "assistant" for e in store.events(rid))
+    recovered = Store(store.path)
+    assert recovered.run_status(rid, 1) == "UNCERTAIN"
+    with pytest.raises(StoreError):
+        recovered.begin_confirm(rid)
+    before = recovered.events(rid)
+    assert Store(store.path).events(rid) == before

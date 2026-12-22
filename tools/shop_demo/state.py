@@ -40,7 +40,7 @@ def no_symlinks(path: Path, boundary: Path) -> None:
 
 
 def validate_options(options: dict) -> None:
-    if set(options) - {"seed_import", "seed_review_ui"} != {"retrieval", "port", "fixture", "model_network"}:
+    if set(options) - {"seed_import", "seed_review_ui", "a2a", "local_planner", "local_shopping", "product_recall", "deterministic_selection"} != {"retrieval", "port", "fixture", "model_network"}:
         raise ValueError("unknown or missing demo options")
     if options["retrieval"] not in ("bm25", "hybrid"):
         raise ValueError("retrieval must be bm25 or hybrid")
@@ -54,8 +54,46 @@ def validate_options(options: dict) -> None:
         raise ValueError("seed_review_ui must be a boolean")
     if options.get("seed_review_ui") and not options.get("seed_import"):
         raise ValueError("seed review UI requires explicit seed import opt-in")
+    if type(options.get("a2a", False)) is not bool or (options.get("a2a") and not options["fixture"]):
+        raise ValueError("A2A planning requires the explicit fixture demo")
+    if type(options.get("local_planner",False)) is not bool or (options.get("local_planner") and not options["fixture"]):
+        raise ValueError("local planner requires an isolated fixture demo")
+    if type(options.get("local_shopping", False)) is not bool or (options.get("local_shopping") and not options.get("local_planner")):
+        raise ValueError("local shopping requires --fixture and --local-planner")
+    if type(options.get("product_recall", False)) is not bool or (options.get("product_recall") and not options.get("local_shopping")):
+        raise ValueError("product recall requires --local-shopping")
+    if type(options.get("deterministic_selection", False)) is not bool or (
+        options.get("deterministic_selection") and not options.get("product_recall")
+    ):
+        raise ValueError("deterministic selection requires --product-recall")
     if options["fixture"] and options["model_network"]:
         raise ValueError("fixture and model egress are mutually exclusive")
+
+
+def _planner(spec, state, project):
+    """No published ports, business network, application secrets or database mounts."""
+    agent = spec["services"]["agent"]
+    labels = {LABEL: project}
+    config = {"SHOP_PLANNER_URL": "http://policy-planner:8043",
+              "SHOP_PLANNER_KEY_FILE": "/run/secrets/planner_key"}
+    key = {"type": "bind", "source": str(state / "planner-key"),
+           "target": config["SHOP_PLANNER_KEY_FILE"], "read_only": True}
+    spec["networks"]["planning"] = {"internal": True, "labels": labels}
+    agent["networks"].append("planning")
+    agent["environment"].update(config)
+    agent["volumes"].append(key)
+    spec["services"]["policy-planner"] = {
+        "image": agent["image"], "environment": config, "labels": labels,
+        "networks": ["planning"], "working_dir": "/planner", "read_only": True,
+        "volumes": [key, {"type": "bind", "source": str(state / "runtime/services/policy_planner"),
+                          "target": "/planner", "read_only": True}],
+        "command": ["python", "-m", "uvicorn", "server:app", "--host", "0.0.0.0",
+                    "--port", "8043", "--no-access-log"],
+        "mem_limit": "256m", "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
+        "healthcheck": {"test": ["CMD", "python", "-c",
+            "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8043/.well-known/agent-card.json',timeout=2)"],
+            "interval": "5s", "timeout": "4s", "retries": 10}
+    }
 
 
 def layout(state: Path, owner: dict) -> dict:
@@ -67,6 +105,22 @@ def layout(state: Path, owner: dict) -> dict:
     spec = service_layout(state / "runtime", state, project, label={LABEL: project},
                           test_mode=False, hybrid=options["retrieval"] == "hybrid")
     services = spec["services"]
+    if options.get("local_planner"):
+        agent=services["agent"]
+        agent["environment"]["SHOP_AGENT_STACK_LOCAL_PLANNER"]="true"
+        if options.get("local_shopping"):
+            agent["environment"]["SHOP_AGENT_STACK_LOCAL_SHOPPING"] = "true"
+        if options.get("product_recall"):
+            agent["environment"]["SHOP_AGENT_STACK_PRODUCT_RECALL"] = "true"
+            if options.get("deterministic_selection"):
+                agent["environment"]["SHOP_AGENT_STACK_PRODUCT_SELECTOR"] = "deterministic"
+            # Optional read-only evidence. Older initialized demos have no catalogue mount.
+            public = state / "runtime/catalog/products.tsv"
+            if public.is_file():
+                agent["volumes"].append({"type":"bind","source":str(public),
+                    "target":"/app/catalog/products.tsv","read_only":True,"bind":{"create_host_path":False}})
+        agent["volumes"].append({"type":"bind","source":str(state/"inference"),
+            "target":"/run/shop-local","read_only":True,"bind":{"create_host_path":False}})
     if options.get("seed_import", False):
         services["admin"]["environment"]["SHOP_AGENT_STACK_DEMO_IMPORT_ENABLED"] = "true"
     if options.get("seed_review_ui", False):
@@ -90,6 +144,8 @@ def layout(state: Path, owner: dict) -> dict:
         for name in ("model-prefetch", "retrieval-worker"):
             services[name]["volumes"] = [v for v in services[name]["volumes"]
                 if not (isinstance(v, dict) and v["target"] == "/workspace/tools/shop_e2e")]
+    if options.get("a2a"):
+        _planner(spec, state, project)
     if "recovery" in owner:
         recovery = owner["recovery"]
         if (options["retrieval"] != "bm25" or options["model_network"] or
@@ -106,7 +162,7 @@ def layout(state: Path, owner: dict) -> dict:
     return spec
 
 
-def inputs(root: Path) -> list[Path]:
+def inputs(root: Path, *, a2a=False) -> list[Path]:
     """Only tracked-style source and built UI/jars; never copy .env, DBs or caches."""
     required = [root / f"services/commerce/mall-{side}/target/mall-{side}-1.0-SNAPSHOT.jar"
                 for side in ("portal", "admin")]
@@ -115,6 +171,8 @@ def inputs(root: Path) -> list[Path]:
     for side in ("agent", "retrieval"):
         required += [root / f"services/{side}/Dockerfile", root / f"services/{side}/requirements.lock"]
     required.append(root / "services/agent/requirements-observability.txt")
+    if a2a:
+        required.append(root / "services/policy_planner/server.py")
     if any(not f.is_file() for f in required):
         raise ValueError("build Java and Web first: python -m tools.shop_demo build")
     result = set(required)
@@ -144,7 +202,13 @@ def init(root: Path, state: Path, options: dict) -> dict:
     if state.resolve() == root / ".local":
         raise ValueError("choose a dedicated demo subdirectory, not the shared .local directory")
     validate_options(options)
-    selected = inputs(root)
+    selected = inputs(root, a2a=options.get("a2a", False))
+    if options.get("product_recall"):
+        public = root / "catalog/products.tsv"
+        no_symlinks(public,root)
+        if not public.is_file():
+            raise ValueError("public seed catalogue required")
+        selected.append(public)
     migrations = sorted((root / "deploy/mysql/init").glob("*.sql")) + sorted((root / "deploy/mysql/migrations").glob("*.sql"))
     if len(migrations) < 10:
         raise ValueError("schema/migrations incomplete")
@@ -166,10 +230,17 @@ def init(root: Path, state: Path, options: dict) -> dict:
     if options["retrieval"] == "hybrid":
         write_private(state / "index-key", secrets.token_hex(32))
         (state / "index-key").chmod(0o644)
+    if options.get("a2a"):
+        write_private(state / "planner-key", secrets.token_hex(32))
+        (state / "planner-key").chmod(0o644)  # only the private parent and two read-only binds
+    if options.get("local_planner"):
+        (state/"inference").mkdir()
+        (state/"inference").chmod(0o755)
     for source in selected:
         target = state / "runtime" / source.relative_to(root)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(source.read_bytes())
+        target.chmod(0o644)  # runtime assets only, independent of the launcher umask
     if options.get("seed_review_ui", False):
         from .seed_data import bundle
         template = state / "runtime/demo-import-bundle.json"
@@ -221,6 +292,8 @@ def load(root: Path, state: Path) -> tuple[dict, dict]:
     owner = json.loads((state / "owner.json").read_text())
     if not isinstance(owner, dict) or owner.get("schema") != SCHEMA or owner.get("root") != str(root.resolve()):
         raise ValueError("not a demo owned by this checkout")
+    if owner["options"].get("a2a") and not {"planner-key", "runtime/services/policy_planner/server.py"} <= files.keys():
+        raise ValueError("incomplete planner snapshot")
     spec = layout(state, owner)
     if json.loads((state / "compose.json").read_text()) != spec:
         raise ValueError("demo configuration changed")

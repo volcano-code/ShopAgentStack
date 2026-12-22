@@ -1,0 +1,46 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShopAgentStack · 政策检索实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#162941;font:15px/1.65 system-ui,"Noto Sans CJK SC",sans-serif}main{width:min(1140px,94%);margin:auto;padding-bottom:44px}header{background:#142842;color:white;padding:22px 0 32px}header>div{width:min(1140px,94%);margin:auto}nav{display:flex;align-items:center;gap:14px;margin-bottom:20px;font-size:14px;color:#b7ceee}nav b{font-size:19px;color:white}nav em{font:13px monospace;margin-left:auto}h1{font-size:clamp(23px,3vw,35px);margin:0 0 8px;line-height:1.45}header p{color:#cbd9f7;margin:0}strong{color:#08776c}h2,h3{margin:0 0 8px;line-height:1.5}h2{font-size:20px}h3{font-size:17px}section{border:1px solid #dfe5ef;border-radius:14px;background:white;margin:18px auto;padding:20px}small,.muted,footer{font-size:13px;color:#546680}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{font-size:14px;text-align:right;padding:9px 10px;white-space:nowrap;border-bottom:1px solid #e9eef4}td:first-child,th:first-child{text-align:left}th{font-weight:500;background:#f5f8fc;color:#50637e}tr.best{background:#ebf9f5}tr.graph{background:#f0f2ff}.scroll{overflow:auto;margin:12px 0}button,select{font:inherit;cursor:pointer;border-radius:7px;padding:7px 13px;background:white;color:#293e62;border:1px solid #c7d1e2}button:hover,select:hover{border-color:#4654cb}button[aria-pressed=true],.active{background:#3c48bf;color:white;border-color:#3c48bf}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}.bar span{margin-right:auto}.tiles{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin:14px 0}.tiles button{font:600 14px monospace;background:#dff5ed;color:#046354;border-color:transparent;padding:10px 0}.tiles button.miss{color:#994416;background:#ffeddc}.tiles button.sel{outline:2px solid #3644bb;outline-offset:1px}.key{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 10px}.q{background:#f5f7fc;border-left:4px solid #4957ce;padding:14px 16px;font-size:17px;font-weight:600;margin:16px 0}a{color:#3443a4}code{font:600 13px monospace}.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.grid>div{min-width:0}ol{margin:0;padding-left:24px}li{padding:8px 4px 8px 6px;border-bottom:1px solid #e6ebf1}li.hit{color:#095d53;background:#f0fbf7}.bad{color:#a44910;font-weight:600}.gold p{margin:8px 0;font-size:14px}summary{cursor:pointer;font-weight:600}footer{padding:5px 6px}select{max-width:100%}.num{font:600 14px monospace;color:#3f51be}
+@media(max-width:800px){.grid{grid-template-columns:1fr;gap:14px}.tiles{grid-template-columns:repeat(6,1fr)}section{padding:13px}nav{flex-wrap:wrap;gap:5px 12px}td,th{padding:8px 6px;font-size:13px}.bar button{padding:6px 9px}nav em{margin-left:0}.q{font-size:15px}th:first-child,td:first-child{position:sticky;left:0;background:#f7f9fc}nav b{font-size:17px}}
+</style>
+<header><div><nav><b>ShopAgentStack</b>政策检索实验室<em>M4.4 / CPU · OFFLINE</em></nav>
+<h1 id="headline"></h1><p id="summary"></p></div></header>
+<main><section><h2>五种方案，哪些找齐了依据？</h2>
+<div class="muted">72 道合成开发题 × 3 轮。质量按 60 道有标注题计算，延迟包含全部 72 题。改写题另外计分。</div>
+<div class="scroll"><table><thead><tr><th>检索方案</th><th>全证据齐全</th><th>复合题</th><th>Recall@5</th><th>MRR@5</th><th>nDCG@5</th><th>P95 毫秒</th><th>补查次数</th><th>改写题</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<div id="delta"></div><small id="note"></small></section>
+<section><h2>逐题查看证据去向</h2><div class="bar" id="modes"></div>
+<div class="bar"><span class="muted">选择题号，查看标注条款在哪一步消失。</span><select id="filter" aria-label="筛选题目"><option value="multi">复合题 · 12</option><option value="miss">原基线未找齐 · 13</option><option value="all">开发题 · 60</option><option value="extra">改写题 · 10</option></select></div>
+<div class="tiles" id="tiles"></div><div class="muted"><i class="key" style="background:#9ce2c6"></i>全部找齐 <i class="key" style="background:#ffc58f"></i>缺少依据 · 分数表示前五条中命中的标注数 / 应有数</div>
+<div class="q" id="question"></div>
+<div class="grid"><div><h3>标注条款的排名</h3><div id="path"></div><small>“—”表示没有进入该阶段。融合、图邻居和精排候选各取至多 20 条。前五列中的排名与最终排序可不同。</small>
+<div class="gold" id="gold"></div></div><div><h3>最终检索结果</h3><ol id="final"></ol></div></div></section>
+<footer>本页为离线实验报告。使用固定草稿与两组本地 BGE 权重，未调用生成模型。按原条款编号严格计分，语义相近的条款不替代标注。正文来自公开合成语料。逐题展示第一轮，导出前已核验各轮最终排序一致。J 为纯图诊断，不使用交叉编码器。10 道改写题由同一项目在开发前编制，沿用原题标注，未经外部独立盲审。</footer></main>
+<script>
+const data=/*REPORT*/;
+const $=id=>document.getElementById(id), names={G:'原基线',H:'按主题保留',I:'缺失主题补查',J:'纯图诊断',K:data.base+' 加图扩展'},forms=Object.keys(names);
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const s=data.scores, b=data.base, signed=n=>n>0?'+'+n:String(n), gain=s.K.multi-s[b].multi;
+$('headline').textContent=gain===0?'加入图扩展后，复合题仍有 '+s.K.multi+'/12 找齐全部依据':'加入图扩展，复合题完整覆盖从 '+s[b].multi+'/12 变为 '+s.K.multi+'/12';
+$('summary').textContent='最强非图方案为 '+b+'。启用图扩展至少需要净增 2 道复合题、全体覆盖与召回不降、P95 增幅不超过 20%，并通过权限与撤回验证。';
+$('metrics').innerHTML=forms.map(m=>{let a=s[m];return '<tr class="'+(m===b?'best':m==='K'?'graph':'')+'"><td><b>'+m+'</b>　'+names[m]+'</td>'+[a.complete+'/60',a.multi+'/12',(100*a.recall_at_5).toFixed(2)+'%',a.mrr_at_5.toFixed(4),a.ndcg_at_5.toFixed(4),a.p95.toFixed(1),a.second,data.extra[m].complete+'/10'].map(v=>'<td>'+v+'</td>').join('')+'</tr>'}).join('');
+$('delta').innerHTML='<b>K 对比 '+b+'</b>　复合题 '+signed(gain)+' 道　全体 '+signed(s.K.complete-s[b].complete)+' 道　P95 '+signed(+((s.K.p95/s[b].p95-1)*100).toFixed(1))+'%';
+$('note').textContent='建图 '+data.edges+' 条带来源的边，用时 '+data.build.toFixed(2)+' ms。本机负载波动，K 在其余组之后运行。耗时差异无法单独归因于图扩展。';
+let mode='G',id='E058';
+function view(){
+ const f=$('filter').value,subset=Object.keys(data.cases).filter(k=>f==='extra'?k.startsWith('R'):k.startsWith('E')&&(f==='all'||(f==='miss'?!s.G.wins.includes(k):Number(k.slice(1))>=49)));
+ if(!subset.includes(id))id=subset[0];
+ $('modes').innerHTML=forms.map(m=>'<button data-mode="'+m+'" aria-pressed="'+(m===mode)+'">'+m+' '+names[m]+'</button>').join('');
+ $('tiles').innerHTML=subset.map(k=>{const c=data.cases[k],n=c.gold.filter(g=>c.modes[mode].final.includes(g)).length;return '<button data-id="'+k+'" aria-pressed="'+(id===k)+'" class="'+(n<c.gold.length?'miss ':'')+(id===k?'sel':'')+'">'+k+'<br>'+n+'/'+c.gold.length+'</button>'}).join('');
+ const c=data.cases[id],a=c.modes[mode];
+ $('question').textContent=id+'　'+c.query;
+ $('path').innerHTML=a.ranks.map((rank,i)=>'<div class="num">第 '+(i+1)+' 次检索</div><div class="scroll"><table><tr><th>条款</th><th>词法</th><th>向量</th><th>融合</th><th>图</th><th>候选</th><th>精排</th></tr>'+c.gold.map((k,j)=>'<tr><td><code>'+safe(k)+'</code></td>'+rank.map((r,n)=>'<td>'+(mode==='J'&&n===5?'—':r[j]??'—')+'</td>').join('')+'</tr>').join('')+'</table></div>').join('');
+ $('gold').innerHTML=c.gold.map(k=>'<p>'+(a.final.includes(k)?'<strong>命中 · 第 '+(a.final.indexOf(k)+1)+' 位</strong>':'<span class="bad">未命中</span>')+'　<code>'+safe(k)+'</code><br>'+safe(data.text[k])+'</p>').join('');
+ $('final').innerHTML=a.final.map(k=>'<li class="'+(c.gold.includes(k)?'hit':'')+'"><code>'+safe(k)+'</code> '+(c.gold.includes(k)?'✓':'')+'<br>'+safe(data.text[k])+'</li>').join('')||'<li>没有可达的图节点</li>';
+}
+$('filter').onchange=view;
+$('modes').onclick=e=>{let t=e.target.closest('button');if(t){mode=t.dataset.mode;view()}};
+$('tiles').onclick=e=>{let t=e.target.closest('button');if(t){id=t.dataset.id;view()}};
+view();
+</script></html>

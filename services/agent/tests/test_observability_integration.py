@@ -443,3 +443,21 @@ def test_real_otlp_encoding_with_explicit_http_session_double(monkeypatch):
         assert len(spans)==1 and spans[0].name=="agent.run"
     finally:
         runtime.shutdown()
+
+
+def test_terminal_persistence_span_and_error_are_redacted(observer, tmp_path):
+    runtime, exporter = observer
+    store = real_store.Store(str(tmp_path / "terminal.db"))
+    sid = store.new_session(1)["id"]
+    rid, _ = store.create_run(sid, 1, "request", "private-prompt", "fixture")
+    assert store.claim_run(rid, 1)
+    with runtime.activate(), runtime.telemetry.operation("agent.run") as parent:
+        with pytest.raises(real_store.StoreError):
+            store.finish_task(rid, 2, {}, "COMPLETED", "private-result")
+        store.finish_task(rid, 1, {}, "COMPLETED", "private-result")
+    writes = [s for s in exporter.get_finished_spans() if s.name == "agent.persist"]
+    assert len(writes) == 2
+    assert all(s.parent.span_id == parent.get_span_context().span_id for s in writes)
+    assert [s.status.status_code for s in writes] == [StatusCode.ERROR, StatusCode.UNSET]
+    text = spans_text(exporter)
+    assert all(value not in text for value in (rid, sid, "private-prompt", "private-result"))

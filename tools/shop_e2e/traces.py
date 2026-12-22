@@ -7,9 +7,9 @@ import time
 from tools.shop_observability.collector_smoke import normalize_id
 
 SERVICES = {"shop-agent-stack-agent", "shop-agent-stack-mcp", "shop-commerce-portal", "shop-commerce-admin"}
-NAMES = {"http.request", "agent.run", "llm.call", "tool.call", "mcp.request", "commerce.call",
+NAMES = {"agent.persist", "agent.plan", "retrieval.search", "http.request", "agent.run", "llm.call", "tool.call", "mcp.request", "commerce.call",
          "commerce.request", "refund.publish", "refund.consume", "db.refund.transaction"}
-ATTRS = {"http.request.method", "http.response.status_code", "shop.tool.name", "shop.run.status",
+ATTRS = {"shop.strategy", "http.request.method", "http.response.status_code", "shop.tool.name", "shop.run.status",
          "shop.failure.category", "shop.provider.fixture", "gen_ai.provider.name", "gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens"}
 
 
@@ -22,7 +22,7 @@ def trace_id(value) -> str:
 def verify(document: dict, tid: str, kind: str) -> dict:
     """Fail closed on missing spans, orphan edges, wrong services, cycles and payload attributes."""
     trace_id(tid)
-    if kind not in {"agent", "approval"}:
+    if kind not in {"agent", "planning", "approval"}:
         raise ValueError("invalid trace scope")
     if not isinstance(document, dict):
         raise ValueError("invalid trace response")
@@ -54,6 +54,14 @@ def verify(document: dict, tid: str, kind: str) -> dict:
                         raise ValueError("unexpected private attributes")
                     if str(s.get("status", {}).get("code", 0)) in {"2", "STATUS_CODE_ERROR"}:
                         raise ValueError("business trace contains an error")
+                    if s["name"] == "agent.persist" and s.get("attributes"):
+                        raise ValueError("unexpected terminal write attributes")
+                    for attr in s.get("attributes", []):
+                        if attr["key"] == "shop.strategy" and (
+                            s["name"] != "agent.run" or
+                            attr["value"].get("stringValue") not in {"single","fixed","react","plan_execute"}
+                        ):
+                            raise ValueError("unregistered strategy")
                     parent = normalize_id(s["parentSpanId"], 8) if s.get("parentSpanId") else None
                     nodes[sid] = {"id": sid, "parent": None if parent == "0"*16 else parent,
                                   "name": s["name"], "service": service}
@@ -68,11 +76,44 @@ def verify(document: dict, tid: str, kind: str) -> dict:
             if n["id"] in seen or n["parent"] not in nodes:
                 raise ValueError("orphan or cyclic trace")
             seen.add(n["id"]); n = nodes[n["parent"]]
+    # Successful business previews commit exactly once. Tempo can export
+    # the leaf later than its parent, so a missing edge is retried below.
+    writes = [n for n in nodes.values() if n["name"] == "agent.persist"]
+    if writes:
+        write = writes[0]
+        parent = nodes.get(write["parent"])
+        if (kind == "approval" or len(writes) != 1
+                or write["service"] != "shop-agent-stack-agent"
+                or not parent or parent["service"] != "shop-agent-stack-agent"
+                or parent["name"] != "agent.run"
+                or any(n["parent"] == write["id"] for n in nodes.values())):
+            raise ValueError("invalid terminal write span")
+
     def edge(parent, child, service):
         return any(n["name"] == child and n["service"] == service and n["parent"] in nodes
                    and nodes[n["parent"]]["name"] == parent for n in nodes.values())
-    if kind == "agent":
+    if kind == "planning":
+        agent, mcp = "shop-agent-stack-agent", "shop-agent-stack-mcp"
+        chain = [("commerce.request", "shop-commerce-portal"), ("commerce.call", mcp),
+                 ("retrieval.search", mcp), ("mcp.request", mcp), ("tool.call", agent),
+                 ("agent.run", agent), ("http.request", agent)]
+        planned = {n["parent"] for n in nodes.values() if n["service"] == agent and n["name"] == "agent.plan"}
+        def connected(node):
+            for name, service in chain:
+                if not node or (node["name"],node["service"]) != (name,service):
+                    return False
+                if name == "agent.run" and node["id"] not in planned:
+                    return False
+                node = nodes.get(node["parent"])
+            return node is None
+        if not any(connected(n) for n in nodes.values()):
+            raise ValueError("missing planned retrieval chain")
+        required = [(a[0],b[0],b[1]) for a,b in zip(chain[1:],chain)]
+        required.append(("agent.run","agent.plan",agent))
+        root_ok = True
+    elif kind == "agent":
         required = [("http.request", "agent.run", "shop-agent-stack-agent"),
+                    ("agent.run", "agent.persist", "shop-agent-stack-agent"),
                     ("agent.run", "llm.call", "shop-agent-stack-agent"),
                     ("agent.run", "tool.call", "shop-agent-stack-agent"),
                     ("tool.call", "mcp.request", "shop-agent-stack-mcp"),

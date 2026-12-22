@@ -13,7 +13,7 @@ from opentelemetry import trace
 from opentelemetry.trace import SpanKind, Status, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
-OPERATIONS = frozenset({"agent.run", "llm.call", "tool.call", "retrieval.search", "source.validate", "http.request", "mcp.request", "commerce.call"})
+OPERATIONS = frozenset({"agent.run", "agent.persist", "agent.plan", "llm.call", "tool.call", "retrieval.search", "source.validate", "http.request", "mcp.request", "commerce.call"})
 NUMERIC = frozenset({"gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens", "shop.retrieval.candidates", "shop.retrieval.returned"})
 BOOLEANS = frozenset({"shop.source.valid", "shop.confirmation.required", "shop.confirmation.validated"})
 
@@ -23,7 +23,7 @@ class Telemetry:
                  models: frozenset[str] = frozenset(), providers: frozenset[str] = frozenset()) -> None:
         self.tracer = tracer
         # These lists must be supplied by trusted configuration, not LLM output.
-        self.enums = {"shop.tool.name": tools, "gen_ai.request.model": models, "gen_ai.provider.name": providers}
+        self.enums = {"shop.strategy": frozenset({"single", "fixed", "react", "plan_execute"}), "shop.tool.name": tools, "gen_ai.request.model": models, "gen_ai.provider.name": providers}
 
     def safe_attributes(self, attributes: Mapping[str, Any]) -> dict[str, Any]:
         result: dict[str, Any] = {}

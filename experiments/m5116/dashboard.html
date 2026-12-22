@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShopAgentStack · 需求解析对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f3;color:#142e31;font:15px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1110px;margin:auto;padding:42px 28px}header,nav,summary{display:flex;align-items:center;justify-content:space-between;gap:14px}header{border-bottom:1px solid #cbd5cf;padding-bottom:14px;font-weight:600;letter-spacing:.06em}small,p,footer,#count,summary>span{color:#52666a}
+h1{font-size:clamp(26px,4vw,46px);line-height:1.25;margin:36px 0 10px}h2{font-size:19px;margin:0}#panels{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}section{border:1px solid #dae2dd;padding:26px;border-radius:14px;background:white}.current{background:#113c3e;color:white}.current p{color:#d5e7e1}.current strong{color:#9cf6cf}h2 span{float:right}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.metrics p{margin:0;font-size:13px}.metrics strong{display:block;font-size:23px}.track{height:10px;border-radius:3px;background:#82959a3b;margin:18px 0}i{display:block;height:100%;border-radius:3px;background:#729393}.current i{background:#63dbb5}nav{flex-wrap:wrap;gap:8px;margin-bottom:15px}nav h2{margin-right:auto}select{border:1px solid #b6c6c0;padding:8px 12px;background:white;border-radius:8px;font:inherit;color:#143334}details{border-top:1px solid #dae2dd}summary{padding:13px 2px;cursor:pointer}summary:hover{background:#f2f8f4}summary b{flex:1}em{font-style:normal;font-size:13px;font-weight:600}em:after{content:'　＋'}details[open] em:after{content:'　－'}.ok{color:#006c52}.fail{color:#a33b21}article{background:#f5f7f6;padding:9px 20px;border-radius:12px;margin-bottom:14px;overflow-wrap:anywhere}article p{font-size:14px;margin:7px 0}h3{font-size:15px;margin:0;border-top:1px solid #d5dfda;padding:12px 0 4px}footer{font-size:13px;margin-top:20px}
+@media(max-width:800px){main{padding:16px 12px}section{padding:16px}#panels{grid-template-columns:1fr}nav h2{width:100%}header{font-size:12px}select{font-size:13px;padding:6px}.metrics{gap:4px}.metrics strong{font-size:19px}.metrics p{font-size:12px}summary{display:grid;grid-template-columns:1fr auto;gap:5px}summary b{grid-row:2;grid-column:1/3}article{padding:6px 10px}}
+</style>
+<main><header>ShopAgentStack　/　M5.11.6<select id="split" aria-label="题组"><option value="fresh">新题 · 60</option><option value="regression">历史回归 · 60</option></select></header>
+<h1>一件商品，还是两件？</h1><p id="intro"></p><div id="panels"></div>
+<section><nav><h2>逐题对照</h2><select id="group" aria-label="场景"><option value="all">全部场景</option><option value="use">用途</option><option value="pair">双件</option><option value="switch">换题</option><option value="title">品名</option><option value="budget">预算</option><option value="reject">拒答</option></select>
+<select id="filter" aria-label="筛选结果"><option value="all">全部结果</option><option value="fail">新版未通过</option><option value="win">新增通过</option><option value="loss">退步</option></select><span id="count"></span></nav><div id="list"></div></section>
+<footer>候选前五用于离线诊断。明确品名可直接查询，候选不等同于最终展示。题目和标签由开发方编写，历史组只作回归。</footer>
+</main>
+<script>
+const data={{DATA}}, el=id=>document.getElementById(id);
+function show(){
+ const s=data[el('split').value], group=el('group').value, filter=el('filter').value;
+ el('intro').textContent=s.text;el('panels').innerHTML=s.panels;el('list').innerHTML=s.cards;
+ const chosen=[...el('list').children].filter(e=>(group==='all'||e.dataset.group===group)&&(filter==='all'||filter===e.dataset.status||(filter==='fail'&&e.dataset.fail==='1')));
+ el('list').replaceChildren(...chosen);el('count').textContent=chosen.length+' 题';
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=show);show()
+</script></html>

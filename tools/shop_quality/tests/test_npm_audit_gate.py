@@ -167,15 +167,23 @@ def test_reject_shrinkwrap_and_symlink_inputs(tmp_path, monkeypatch):
     assert gate.run(root, tmp_path/'second') == 2
 
 
-def test_lock_patch_uses_registry_integrity_and_existing_postcss_range():
+def test_locked_source_maps_use_registry_integrity_and_resolved_postcss_range():
     lock = json.loads((ROOT/'apps/web/package-lock.json').read_text())
+    manifest = json.loads((ROOT/'apps/web/package.json').read_text())
+    vite = lock['packages']['node_modules/vite']
+    assert manifest['devDependencies']['vite'] == lock['packages']['']['devDependencies']['vite'] == '8.4.5'
+    assert vite['version'] == '8.4.5'
+    assert vite['integrity'] == 'sha512-D1pBGmAqvuYEVw9z3VK+O6fJfBwr5/C8DFo7oTls79y0gf3lLyXI1zGn8T1mQMenZtdcSPtsB6ag0VsX3sLAhA=='
+    assert vite['resolved'] == 'https://registry.npmjs.org/vite/-/vite-8.4.5.tgz'
+    assert vite['dev'] is True
+    assert lock['packages']['node_modules/postcss']['version'] == '8.5.35'
     entry = lock['packages']['node_modules/source-map-js']
-    assert entry['version'] == '1.2.2'
-    assert entry['integrity'] == 'sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw=='
-    assert entry['resolved'] == 'https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.2.tgz'
-    assert lock['packages']['node_modules/postcss']['dependencies']['source-map-js'] == '^1.2.1'
+    assert entry['version'] == '1.3.0'
+    assert entry['integrity'] == 'sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q=='
+    assert entry['resolved'] == 'https://registry.npmjs.org/source-map-js/-/source-map-js-1.3.0.tgz'
+    assert lock['packages']['node_modules/postcss']['dependencies']['source-map-js'] == '^1.3.0'
     assert entry['dev'] is True
-    assert len(gate.lock_nodes((ROOT/'apps/web/package-lock.json').read_bytes())) == 175
+    assert len(gate.lock_nodes((ROOT/'apps/web/package-lock.json').read_bytes())) == 177
 
 
 @pytest.mark.parametrize('name,job', [('shop-quality.yml', 'web'), ('workspace-experience.yml', 'browser')])

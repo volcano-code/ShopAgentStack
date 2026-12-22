@@ -165,7 +165,7 @@ test("customer handoff, staff reply, polling and resolution", async ({
   const id = new URL(page.url()).searchParams.get("ticket")!;
   const detail = page.locator(".support-conversation");
   await expect(detail).toContainText("等待客服");
-  const worker = await browser.newPage({ baseURL: "http://127.0.0.1:18030" });
+  const worker = await browser.newPage({ baseURL: new URL(page.url()).origin });
   try {
     await worker.addInitScript(
       (t) => sessionStorage.setItem("shop_agent_stack_admin", t),
