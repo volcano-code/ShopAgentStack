@@ -1,11 +1,11 @@
 # Vite dependency advisory remediation (2026-10-21)
 
-The exact previous CI npm audit (all dependencies, including dev) rejected
+The October 2026 CI npm audit (all dependencies, including dev) rejected
 `vite@8.3.0` with a **high**-severity advisory. Source of alert: GitHub
 Actions lockfile audit `Shop quality`; this is not a report of a confirmed
 attack against the deployed app.
 
-The dependency manifest and npm-generated lockfile are now pinned to
+At that time the dependency manifest and npm-generated lockfile were pinned to
 `vite@8.3.4`, which is above upstream patched version `8.3.3`.
 Regeneration was performed by a temporary tightly-scoped GitHub Actions job
 against the published npm registry with scripts disabled. After the new
@@ -24,3 +24,7 @@ cannot be described as fully verified or safe from every vulnerability.
 The patch is a source dependency/security update only; it does not touch
 paid model credentials, Java business authority, private user data or
 production deployment.
+
+## M6.9 release update
+
+The first M6.9 candidate failed the existing dependency gate. M6.9 pins the web build tool to `vite@8.4.5` in the npm manifest and lockfile. The original October entry above is historical. The audit threshold and the checks for production and development dependencies remain unchanged. See [the release checks](https://github.com/volcano-code/ShopAgentStack/pull/68/checks) for the results by commit.
